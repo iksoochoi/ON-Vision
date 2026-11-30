@@ -179,8 +179,16 @@ def _robust_fit(xs, ys, deg=1, k=2.5, it=5):
     return np.polyfit(xs[ok], y[ok], deg), ok
 
 
-def measure(gray, view, pts_norm, limit=LIMIT_MM):
-    """The gap of one picture (grayscale, full size) by the QR at pts_norm (4x2, 0..1). A dict, coordinates in 0..1."""
+def edge_blur(gray, side):
+    """The picture blurred along the edges (the glitter of the upper averages out), as measure / _trace blur their part
+    of it: made once for the whole picture when many windows are measured on it (measure_noqr, 2026-11-30: ~84 start
+    windows and up to 4 traces per side each blurred their own part before)."""
+    return cv2.GaussianBlur(gray.astype(np.float32), (0, 0), sigmaX=max(2.0, side * 0.062), sigmaY=max(1.0, side * 0.014))
+
+
+def measure(gray, view, pts_norm, limit=LIMIT_MM, blurred=None):
+    """The gap of one picture (grayscale, full size) by the QR at pts_norm (4x2, 0..1). A dict, coordinates in 0..1.
+    blurred: edge_blur(gray, side) of the whole picture, already made (the part of the window is taken from it)."""
     H, W = gray.shape[:2]
     if pts_norm[:, 1].mean() < MIN_QR_Y:
         return {"status": "none", "view": view, "why": "the QR label is on the last, not on the shoe"}
@@ -198,8 +206,11 @@ def measure(gray, view, pts_norm, limit=LIMIT_MM):
     X1, Y1 = min(W, int(xb) + pad), min(H, int(yb + 1.3 * side) + pad)
     if X1 - X0 < side or Y1 - Y0 < side:
         return {"status": "fail", "why": "the window is outside the picture"}
-    crop = gray[Y0:Y1, X0:X1].astype(np.float32)
-    g = cv2.GaussianBlur(crop, (0, 0), sigmaX=max(2.0, side * 0.062), sigmaY=max(1.0, side * 0.014))
+    if blurred is not None:   # the same values inside the window: the pad (0.3 side) is wider than the blur (~0.25 side)
+        g = blurred[Y0:Y1, X0:X1]
+    else:
+        crop = gray[Y0:Y1, X0:X1].astype(np.float32)
+        g = cv2.GaussianBlur(crop, (0, 0), sigmaX=max(2.0, side * 0.062), sigmaY=max(1.0, side * 0.014))
     dd = np.diff(g, axis=0)
     a, b = max(2, int(side * 0.02)), max(4, int(side * 0.10))   # the dark / white check above and below an edge
     xs = np.arange(int(xa), int(xb), max(2, int(side / 30))).astype(float)
@@ -273,17 +284,21 @@ def measure(gray, view, pts_norm, limit=LIMIT_MM):
     return out
 
 
-def _trace(gray, side, seed, box, d_heel):
+def _trace(gray, side, seed, box, d_heel, blurred=None):
     """Follow the two edges from the measured window (seed: xs, upper ys, midsole ys of its good columns) along the
     whole side of the shoe, both ways, one column at a time: each column is searched only near the place the last
     points predict. Stops at the shoe box (the detection of the capture) or after MAX_MISS_SIDES without an edge
-    (the label is crossed that way). [(x, upper y, midsole y, found)] sorted by x; found False = carried over."""
+    (the label is crossed that way). [(x, upper y, midsole y, found)] sorted by x; found False = carried over.
+    blurred: edge_blur(gray, side) of the whole picture, already made (its rows of the band are taken)."""
     H, W = gray.shape
     xs0, yr0, yg0 = seed
     y_top = int(max(0, min(yr0.min(), yg0.min()) - 3.0 * side))
     y_bot = int(min(H, max(yr0.max(), yg0.max()) + 5.0 * side))
-    band = gray[y_top:y_bot].astype(np.float32)
-    G = cv2.GaussianBlur(band, (0, 0), sigmaX=max(2.0, side * 0.062), sigmaY=max(1.0, side * 0.014))
+    if blurred is not None:
+        G = blurred[y_top:y_bot]
+    else:
+        band = gray[y_top:y_bot].astype(np.float32)
+        G = cv2.GaussianBlur(band, (0, 0), sigmaX=max(2.0, side * 0.062), sigmaY=max(1.0, side * 0.014))
     D = np.diff(G, axis=0)
     CS = np.vstack([np.zeros((1, W), np.float32), np.cumsum(G, 0)])
     a, b = max(2, int(side * 0.02)), max(4, int(side * 0.10))
@@ -581,6 +596,7 @@ def set_plate_dir(path):
     global PLATE_DIR
     PLATE_DIR = Path(path)
     _PLATE.clear()
+    _TPL_FEAT.clear()
 
 
 def _plate_calib():
@@ -616,14 +632,28 @@ def _rot(img, ang):
     return cv2.warpAffine(img, M, (nw, nh), flags=cv2.INTER_LINEAR, borderValue=0)
 
 
+_TPL_FEAT = {}         # (template, size, angle, shrink, blur) -> its features: the same on every picture (2026-11-30)
+_TPL_FEAT_MAX = 600    # entries (shrunk 4x ~0.1 MB each, 2x ~0.4 MB): the first step's 119 per camera always hit
+
+
+def _tpl_feat(tpl, s, ang, ds, blur):
+    k = (id(tpl), s, ang, ds, blur)
+    f = _TPL_FEAT.get(k)
+    if f is None:
+        f = _feat(_rot(cv2.resize(tpl, None, fx=s / ds, fy=s / ds, interpolation=cv2.INTER_AREA), ang), blur)
+        if len(_TPL_FEAT) >= _TPL_FEAT_MAX:
+            _TPL_FEAT.clear()
+        _TPL_FEAT[k] = f
+    return f
+
+
 def _match(roi, tpl, scales, angles, ds, blur=2.0):
     """(score, scale, angle, x, y) of the best match of tpl in roi (both shrunk by ds for the search)."""
     I = _feat(cv2.resize(roi, None, fx=1 / ds, fy=1 / ds, interpolation=cv2.INTER_AREA), blur)
     best = (-1.0, 0.0, 0.0, 0, 0)
     for s in scales:
-        t0 = cv2.resize(tpl, None, fx=s / ds, fy=s / ds, interpolation=cv2.INTER_AREA)
         for ang in angles:
-            t = _feat(_rot(t0, ang), blur)
+            t = _tpl_feat(tpl, float(s), float(ang), ds, blur)
             if t.shape[0] >= I.shape[0] or t.shape[1] >= I.shape[1]:
                 continue
             _, v, _, loc = cv2.minMaxLoc(cv2.matchTemplate(I, t, cv2.TM_CCOEFF_NORMED))
@@ -818,6 +848,7 @@ def measure_noqr(gray, view, mmpx, box, limit=LIMIT_MM):
     side = QR_MM / mmpx
     x0, y0, x1, y1 = (box[0] * W, box[1] * H, box[2] * W, box[3] * H) if box else (0.05 * W, 0.4 * H, 0.95 * W, 0.95 * H)
     d = 1 if view == "right" else -1
+    blurred = edge_blur(gray, side)   # once for every start window and trace (2026-11-30, the same edges)
     cands = []
     for fx in NOQR_FX:
         # the window lies towards the heel of the virtual QR: put the QR so that the window is at fx of the box
@@ -825,7 +856,7 @@ def measure_noqr(gray, view, mmpx, box, limit=LIMIT_MM):
         for cy in np.arange(max(y0, MIN_QR_Y * H), y1 - side, NOQR_STEP * side):
             h = side / 2
             pts = np.array([[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]]) / [W, H]
-            r = measure(gray, view, pts, limit)
+            r = measure(gray, view, pts, limit, blurred=blurred)
             if r.get("status") == "ok" or (r.get("status") == "unsure" and "_seed" in r
                                            and r["inliers"] >= NOQR_MIN_INL * r["columns"]):
                 cands.append((r, pts))
@@ -837,7 +868,7 @@ def measure_noqr(gray, view, mmpx, box, limit=LIMIT_MM):
         xs, yr, _ = r["_seed"]
         if any(np.median(np.abs(np.interp(xs, tx, ty) - yr)) < 0.15 * side for _, (tx, ty), _ in traced):
             continue   # this start is on a line already followed
-        tr = _trace(gray, side, r["_seed"], box, d)
+        tr = _trace(gray, side, r["_seed"], box, d, blurred=blurred)
         tx = np.array([p[0] for p in tr])
         traced.append((sum(p[3] for p in tr), (tx, np.array([p[1] for p in tr])), (r, pts, tr)))
         if len(traced) >= NOQR_TRACES:
@@ -876,10 +907,46 @@ def edge_image(bgr, box):
 SIDES = ("left", "right")
 
 
-def measure_both(js, limit=LIMIT_MM, pics=None):
+_POOL = {}   # the worker processes of measure_both(procs=True): made on first use, kept
+
+
+def _side_job(js, limit, view, pics, plate_dir, over_min, threads):
+    """measure_set in a worker process, with the settings of the calling process (a spawned process starts from the
+    module's defaults: the cam plate folder, OVER_MIN_MM and the OpenCV threads are passed with every call)."""
+    global OVER_MIN_MM
+    if threads and cv2.getNumThreads() != threads:
+        cv2.setNumThreads(threads)
+    if Path(plate_dir) != PLATE_DIR:
+        set_plate_dir(plate_dir)
+    OVER_MIN_MM = over_min
+    return measure_set(js, limit, view=view, pics=pics)
+
+
+def _process_pool():
+    if "pool" not in _POOL:
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+        _POOL["pool"] = ProcessPoolExecutor(len(SIDES), mp_context=multiprocessing.get_context("spawn"))
+    return _POOL["pool"]
+
+
+def measure_both(js, limit=LIMIT_MM, pics=None, procs=False):
     """The gap of both sides of a set: {"left": result, "right": result} (measure_set of each camera). The side with
     the QR on the shoe by the QR, the other (and both when the QR is on the last or not read) by the cam plate.
-    The two sides at the same time (OpenCV lets the threads run together: about the time of one side)."""
+    The two sides at the same time: in threads, or with procs=True in two worker processes kept for the next sets
+    (the predict worker, 2026-11-30: much of the measuring is Python that one process runs one thread at a time;
+    threads gave ~1.4x of one side, processes ~2x). A broken process pool is made again once, then threads."""
+    if procs:
+        from concurrent.futures.process import BrokenProcessPool
+        p = {k: str(v) for k, v in pics.items()} if pics else None
+        for _ in range(2):
+            try:
+                pool = _process_pool()
+                futs = [pool.submit(_side_job, str(js), limit, v, p, str(PLATE_DIR), OVER_MIN_MM, cv2.getNumThreads())
+                        for v in SIDES]
+                return dict(zip(SIDES, [f.result() for f in futs]))
+            except BrokenProcessPool:
+                _POOL.pop("pool", None)
     with ThreadPoolExecutor(len(SIDES)) as ex:
         return dict(zip(SIDES, ex.map(lambda v: measure_set(js, limit, view=v, pics=pics), SIDES)))
 

@@ -398,6 +398,9 @@ PREDICT_SEG_GROW = max(0.0, min(0.02, _env("ON_PREDICT_SEG_GROW", 0.002, float))
 PREDICT_GAP = _env("ON_PREDICT_GAP", 1, int) != 0
 PREDICT_GAP_LIMIT_MM = max(0.5, min(20.0, _env("ON_PREDICT_GAP_LIMIT_MM", 5.0, float)))
 PREDICT_GAP_OVER_MM = max(1.0, min(500.0, _env("ON_PREDICT_GAP_OVER_MM", 30.0, float)))
+# the two sides measured in two worker processes kept by the predict worker (2026-11-30: ~2x the speed of threads);
+# 0: in two threads as before
+PREDICT_GAP_PROCS = _env("ON_PREDICT_GAP_PROCS", 1, int) != 0
 # Detections of these classes mean "fine", not "defect" (the model has a class for a good print)
 # What the Predict page shows next to a detection (computed when a set is opened, nothing is predicted again):
 # a box counts as ON the shoe when this part of it lies inside the shoe region of its picture ...

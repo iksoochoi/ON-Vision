@@ -171,7 +171,8 @@ def measure_gap(meta):
     out = {"algo": bonding_gap.ALGO, "limit_mm": C.PREDICT_GAP_LIMIT_MM, "over_min_mm": C.PREDICT_GAP_OVER_MM,
            "calib": list(gap_calib.in_use())}   # the cam plate calibration that measured it: ("site" | "default", version)
     try:
-        sides = _clean(bonding_gap.measure_both(C.SETS_DIR / f"{sid}.json", C.PREDICT_GAP_LIMIT_MM, pics=pics))
+        sides = _clean(bonding_gap.measure_both(C.SETS_DIR / f"{sid}.json", C.PREDICT_GAP_LIMIT_MM, pics=pics,
+                                                procs=C.PREDICT_GAP_PROCS))
     except Exception as e:   # the model's result stays: only the gap is missing
         log(f"{sid} bonding gap failed: {type(e).__name__}: {e}\n{traceback.format_exc()}")
         out.update(ms=round((time.perf_counter() - started) * 1000), defect=None, error=f"{type(e).__name__}: {e}")
