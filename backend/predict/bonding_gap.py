@@ -76,6 +76,14 @@ on the letters (fx 0.6) and the starts on the true line were skipped as 'on a li
 is MIDSOLE_DARK darker than the line's own (upper quartile; ~130 against ~235 there) over SLID_RUN_MM or more are left
 out (shorter: a shaded heel end, 26077L left, moved the bent-end cut). 29073L: no defect at any scale 0.077-0.0795.
 qc_1105-1121 1,075 sets, Gallery 30, export 10: no verdict changed.
+2026-11-30 (ALGO 13): predict_20261130_091238 (the Mac, ON1BL right camera, the QR on the cam plate): 26753R / 36666R
+read 6.6 / 6.3 mm over 60 mm on the background: no QR, so the longest of the followed starts was measured, and the lower
+edge of the window frame behind the toe (dark monitor - bright frame - drop) runs on into the top outline of the upper:
+longer than the true line (26753R: 346 against 232 columns). Now (_pick_trace) a line at least 0.6 as long and clearly
+under the longest where both are seen is measured instead (the longest of such). Comparing the median heights of whole
+lines (first try) took print at the toe (the line falls towards the toe): 12367L left a false 10 mm. qc_1105-1121
+1,075 sets x 2 sides: the line changed on 4 sides (all 4 from the top outline of the upper to the true line), no verdict
+changed. The two ON1BL sets (only the drawn 2000 px copies here): the true line, 4.7 / 2.4 mm, no defect.
 """
 import argparse
 import json
@@ -88,7 +96,9 @@ import numpy as np
 
 QR_MM = 13.0          # the side of the printed QR code (not the label)
 LIMIT_MM = 5.0        # more than this is a bonding gap defect (until 2026-11-19 4.0; see OVER_MIN_MM)
-ALGO = 12             # change when the measurement changes: older cached results are measured again
+ALGO = 13             # change when the measurement changes: older cached results are measured again
+                      # (13, 2026-11-30: no QR: a followed line clearly under the longest one where both are seen
+                      # and at least 0.6 as long is measured instead of it, see _pick_trace)
                       # (12, 2026-11-25: midsole points under a bright line much darker than the line's own left out)
                       # (11, 2026-11-25: found_pct of the measured length; faint midsole edges where expected; a
                       # weak cam plate match used, flagged check)
@@ -755,8 +765,45 @@ def side_of(meta):
 
 NOQR_FX = (0.30, 0.45, 0.60)   # no QR: the window started at these parts of the shoe box (along the shoe) ...
 NOQR_STEP = 0.4                # ... and every this many (virtual) QR sides from top to bottom of the box
-NOQR_TRACES = 4                # different starts followed along the shoe (the longest line wins)
+NOQR_TRACES = 4                # different starts followed along the shoe (see _pick_trace for the one measured)
+NOQR_LONG_PART = 0.6           # a followed line this part as long as the longest ...
+NOQR_LOWER = 0.5               # ... and this many QR sides (~6 mm) under it where both are seen is measured instead
+NOQR_OVERLAP = 20              # ... over at least this many common columns (see _pick_trace)
 NOQR_MIN_INL = 0.4             # an 'unsure' start is a candidate with edges in this part of its window
+
+
+def _pick_trace(traced, side):
+    """The followed start to measure (ALGO 13, 2026-11-30): the longest found line, unless another one found over at
+    least NOQR_LONG_PART of its length lies clearly UNDER it (median NOQR_LOWER QR sides lower where both have found
+    midsole points, at least NOQR_OVERLAP columns): then the longest of those (not the lowest: the outsole lugs at
+    the toe are lower still, 45757L right). The longest alone (until ALGO 12) took, on
+    the right camera of ON1BL (predict_20261130_091238: 26753R, 36666R), the lower edge of the window frame behind the
+    toe that runs on into the top outline of the upper (dark monitor - bright frame - drop looks like upper - white
+    band - midsole): longer than the true line (346 against 232 columns) -> a false 6-7 mm over 60 mm. The true line is
+    under the background where both are seen. Compared only where both lines are: the line falls towards the toe, so a
+    line on the print at the toe is lower than the true line at the heel (a first try with the median height of each
+    line took the ON RUNNING letters: 12367L left, a false 10 mm)."""
+    best = max(traced, key=lambda t: t[0])
+
+    def mid(t):
+        p = np.array([(q[0], q[2]) for q in t[2][2] if q[3] and q[2] == q[2]], float).reshape(-1, 2)
+        return p[np.argsort(p[:, 0])]
+
+    b = mid(best)
+    lower = []
+    for t in traced:
+        if t is best or t[0] < NOQR_LONG_PART * best[0]:
+            continue
+        p = mid(t)
+        if len(p) < 2 or len(b) < 2:
+            continue
+        common = b[(b[:, 0] >= p[0, 0]) & (b[:, 0] <= p[-1, 0])]
+        if len(common) < NOQR_OVERLAP:
+            continue
+        dy = float(np.median(np.interp(common[:, 0], p[:, 0], p[:, 1]) - common[:, 1]))
+        if dy > NOQR_LOWER * side:
+            lower.append((dy, t))
+    return (max(lower, key=lambda c: c[1][0])[1] if lower else best)[2]
 
 
 def measure_noqr(gray, view, mmpx, box, limit=LIMIT_MM):
@@ -795,7 +842,7 @@ def measure_noqr(gray, view, mmpx, box, limit=LIMIT_MM):
         traced.append((sum(p[3] for p in tr), (tx, np.array([p[1] for p in tr])), (r, pts, tr)))
         if len(traced) >= NOQR_TRACES:
             break
-    r, pts, tr = max(traced, key=lambda t: t[0])[2]
+    r, pts, tr = _pick_trace(traced, side)
     out = measure_full(gray, view, pts, box, limit, local=r, trace=tr)
     out["starts"] = len(traced)
     return out
