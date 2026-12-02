@@ -290,6 +290,17 @@ def gap_views(result):
     return sorted(v for v, r in ((result.get("gap") or {}).get("views") or {}).items() if r.get("defect"))
 
 
+def view_classes(dets, gap):
+    """{camera: {class: number of boxes}} (a bonding gap defect counts 1 on each camera it was found on)."""
+    out = {}
+    for d in dets:
+        c = out.setdefault(d["role"], {})
+        c[d["cls"]] = c.get(d["cls"], 0) + 1
+    for v in gap:
+        out.setdefault(v, {})[GAP_CLASS] = 1
+    return out
+
+
 def summarise(result, dets, ok_classes=()):
     """The short form the lists use (raw verdict); `dets` as made by PredictIndex._detections."""
     gap = gap_views(result)
@@ -298,7 +309,8 @@ def summarise(result, dets, ok_classes=()):
     return {"id": result["id"], "tk": time_key(result["id"]), "time": result.get("timestamp") or "",
             "shoe_id": result.get("shoe_id"), "defect": result.get("defect"), "count": result.get("count", 0),
             "classes": classes, "best": best, "ms": result.get("ms"), "error": result.get("error"), "gap_views": gap,
-            "defect_views": sorted({d["role"] for d in dets if d["cls"] not in ok_classes} | set(gap))}
+            "defect_views": sorted({d["role"] for d in dets if d["cls"] not in ok_classes} | set(gap)),
+            "view_classes": view_classes(dets, gap)}
 
 
 class PredictIndex:
@@ -442,7 +454,8 @@ class PredictIndex:
                 undecided = s["error"] or s["defect"] is None
                 result[sid] = {"flags": flags, "defect": None if undecided else bool(counted or gap), "count": len(counted),
                                "classes": classes, "best": max((d["conf"] for d in counted), default=None),
-                               "defect_views": sorted({d["role"] for d in counted} | set(gap))}
+                               "defect_views": sorted({d["role"] for d in counted} | set(gap)),
+                               "view_classes": view_classes(counted, gap)}
             self._analysis = (self.version, result)
             return result
 
@@ -460,10 +473,11 @@ class PredictIndex:
             return None
         return {"raw": s["defect"], "corrected": a["defect"], "raw_count": s["count"], "count": a["count"]}
 
-    def page(self, flt="all", cls=None, date=None, limit=60, offset=0, corrected=True):
+    def page(self, flt="all", cls=None, date=None, limit=60, offset=0, corrected=True, view=None):
         """(rows newest first, totals) for the list: flt all | defect | ok | error; cls: only sets with this class;
-        date: "2026-10-20"; corrected: the verdict and classes after the corrections (else the raw ones of the model).
-        Totals count the whole index, `matching` the filter."""
+        date: "2026-10-20"; view: only sets with a detection (of cls, when given) on this camera; corrected: the verdict
+        and classes after the corrections (else the raw ones of the model).
+        Totals count the whole index, `matching` the filter; `classes` and `views` (boxes) follow the other filters."""
         self.refresh()
         with self._lock:
             analysis = self._analyse()
@@ -474,10 +488,10 @@ class PredictIndex:
                 row.update(raw_defect=s["defect"], raw_count=s["count"])
                 if corrected:
                     row.update(defect=a["defect"], count=a["count"], classes=a["classes"], best=a["best"],
-                               defect_views=a["defect_views"])
+                               defect_views=a["defect_views"], view_classes=a["view_classes"])
                 rows.append(row)
             totals = {"all": len(rows), "defect": 0, "ok": 0, "error": 0, "raw_defect": 0}
-            classes, dates = {}, {}
+            classes, dates, views = {}, {}, {}
             for r in rows:
                 if r["error"] or r["defect"] is None:
                     totals["error"] += 1
@@ -486,26 +500,38 @@ class PredictIndex:
                 else:
                     totals["ok"] += 1
                 totals["raw_defect"] += 1 if r["raw_defect"] and not r["error"] else 0
-                for name, n in r["classes"].items():
-                    classes[name] = classes.get(name, 0) + n
                 dates[r["time"][:10]] = dates.get(r["time"][:10], 0) + 1
 
-            def keep(r):
+            def keep(r, by_cls=True, by_view=True):
                 if flt == "defect" and not (r["defect"] and not r["error"]):
                     return False
                 if flt == "ok" and not (r["defect"] is False and not r["error"]):
                     return False
                 if flt == "error" and not (r["error"] or r["defect"] is None):
                     return False
-                if cls and cls not in r["classes"]:
+                if date and r["time"][:10] != date:
                     return False
-                return not date or r["time"][:10] == date
+                if by_view and view:
+                    vc = r["view_classes"].get(view) or {}
+                    return (cls in vc) if by_cls and cls else bool(vc)
+                return not (by_cls and cls and cls not in r["classes"])
 
+            # the counts of the class and camera lists follow the other filters, not their own (all choices stay listed)
+            for r in rows:
+                if keep(r, by_cls=False):
+                    for name, n in ((r["view_classes"].get(view) or {}) if view else r["classes"]).items():
+                        classes[name] = classes.get(name, 0) + n
+                if keep(r, by_view=False):
+                    for v, vc in r["view_classes"].items():
+                        n = vc.get(cls, 0) if cls else sum(vc.values())
+                        if n:
+                            views[v] = views.get(v, 0) + n
             picked = [r for r in rows if keep(r)]
             totals["matching"] = len(picked)
             totals["classes"] = dict(sorted(classes.items(), key=lambda kv: -kv[1]))
             totals["ok_classes"] = list(self._ok)
             totals["dates"] = dict(sorted(dates.items(), reverse=True))
+            totals["views"] = views
             totals["corrected"] = corrected
             totals["recur_min"] = PREDICT_RECUR_MIN
             return picked[offset:offset + limit if limit else None], totals

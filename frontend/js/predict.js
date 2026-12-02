@@ -37,6 +37,7 @@ function query(offset) {
   if (corrected !== null) q.set('corrected', corrected ? '1' : '0');
   if ($('dateSel').value) q.set('date', $('dateSel').value);
   if ($('clsSel').value) q.set('cls', $('clsSel').value);
+  if ($('camSel').value) q.set('view', $('camSel').value);
   return '/api/predict?' + q;
 }
 
@@ -291,8 +292,20 @@ function renderFilters() {
   $('nOk').textContent = totals.ok;
   $('nError').textContent = totals.error;
   fillSelect($('dateSel'), Object.entries(totals.dates), 'All dates');
-  fillSelect($('clsSel'), Object.entries(totals.classes), 'All classes');
+  // the class counts follow the date and the verdict filter; a picked class with none there stays listed with (0)
+  const clsList = Object.entries(totals.classes);
+  const curCls = $('clsSel').value;
+  if (curCls && !(curCls in totals.classes)) clsList.push([curCls, 0]);
+  fillSelect($('clsSel'), clsList, 'All classes');
+  // the cameras (boxes of the picked class, or of all, on each), in the order of the rig; a picked one stays listed
+  const views = totals.views || {};
+  const curCam = $('camSel').value;
+  const camList = Object.keys(views).concat(curCam && !(curCam in views) ? [curCam] : [])
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map((v) => [v, views[v] || 0]);
+  fillSelect($('camSel'), camList, 'All cameras');
   const list = Object.entries(totals.classes);
+  const date = $('dateSel').value, cam = $('camSel').value;
+  $('statTitle').textContent = `Detections by class (${date || 'all dates'}${cam ? ', ' + cam + ' camera' : ''}${flt === 'all' ? '' : ', ' + flt})`;
   $('statCard').hidden = !list.length;
   $('classRows').innerHTML = list.map(([c, n]) =>
     `<tr><td>${esc(c)}${okClasses.includes(c) ? ' <span class="chip ok">fine</span>' : ''}</td><td class="num">${n}</td></tr>`).join('');
@@ -307,7 +320,7 @@ function renderRows() {
     box.innerHTML = rows.map((r) => `
       <div class="pred-row${r.id === selected ? ' sel' : ''}" data-id="${esc(r.id)}">
         <input type="checkbox" class="pick" aria-label="Select this set"${picked.has(r.id) ? ' checked' : ''}>
-        <img loading="lazy" alt="" src="${imageUrl(r.id, r.defect_views[0] || 'top', 'thumb')}" onerror="this.style.visibility='hidden'">
+        <img loading="lazy" alt="" src="${imageUrl(r.id, ($('camSel').value && (r.view_classes || {})[$('camSel').value] ? $('camSel').value : r.defect_views[0]) || 'top', 'thumb')}" onerror="this.style.visibility='hidden'">
         <div class="txt"><div class="t" title="${esc(r.shoe_id || '')}">${esc(r.shoe_id || r.time.replace('T', ' ').slice(0, 19))}</div>
           <div class="s">${esc(r.time.replace('T', ' ').slice(0, 19))}${r.count ? ' · ' + esc(Object.keys(r.classes).join(', ')) : ''}</div></div>
         <div class="rb">${badge(r)}${rawNote(r)}</div>
@@ -546,7 +559,7 @@ $('showCut').onchange = () => { if (selected) showSet(selected); };
 $('saveAll').onclick = () => {
   const n = totals ? totals.matching : 0;
   if (n > 50 && !window.confirm(`Save ${n} sets? Every set takes about a second and some disk space.`)) return;
-  saveSets({ filter: flt, cls: $('clsSel').value || null, date: $('dateSel').value || null }, $('saveAll'));
+  saveSets({ filter: flt, cls: $('clsSel').value || null, date: $('dateSel').value || null, view: $('camSel').value || null }, $('saveAll'));
 };
 $('saveSel').onclick = () => {
   const ids = rows.filter((r) => picked.has(r.id)).map((r) => r.id);   // in the order of the list
@@ -591,6 +604,7 @@ $('jobMsg').addEventListener('click', (e) => {
 }
 $('dateSel').onchange = () => load(false);
 $('clsSel').onchange = () => load(false);
+$('camSel').onchange = () => load(false);
 $('moreBtn').onclick = () => load(true);
 $('rows').onclick = (e) => {
   const row = e.target.closest('.pred-row');

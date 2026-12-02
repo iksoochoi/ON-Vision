@@ -47,6 +47,7 @@
         <div class="row">
           <select id="dateSel" title="Capture date"><option value="">All dates</option></select>
           <select id="clsSel" title="Defect class"><option value="">All classes</option></select>
+          <select id="camSel" title="Camera: the sets with a detection (of the class picked) on this camera; the numbers are boxes"><option value="">All cameras</option></select>
         </div>
         <div class="row savebar">
           <button type="button" id="saveSel" class="secondary" disabled title="Save the sets ticked in the list as a zip (the pictures with the boxes and the bonding gap lines + a result.json per set) and download it">Save selected</button>
@@ -100,7 +101,7 @@
     <main class="pred-view">
       <div id="detail"><div class="empty">Pick a set on the left.<div class="hint">The defect model (backend/models/defect_detection, ON_PREDICT_MODEL) is still a test model trained on few pictures: read the boxes as a trial, not as a verdict.</div></div></div>
       <div class="card" id="statCard" hidden>
-        <h3>Detections by class (all results)</h3>
+        <h3 id="statTitle">Detections by class (all dates)</h3>
         <table class="qr-table"><tbody id="classRows"></tbody></table>
         <div class="hint" id="statHint"></div>
       </div>

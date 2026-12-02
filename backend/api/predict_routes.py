@@ -169,7 +169,7 @@ class PredictRoutes:
         self._send_json({"deleted": n})
 
     def _export_predict(self, data):
-        """POST /api/predict/export. Body: {"ids": [set ids]} or {"filter", "cls", "date"} (the list as the page shows it);
+        """POST /api/predict/export. Body: {"ids": [set ids]} or {"filter", "cls", "date", "view"} (the list as the page shows it);
         "corrected": true | false (default: as the server starts), "originals": true | false.
         Saves the pictures with the boxes + result.json per set into exports/predict_<time>/ and a zip: the summary."""
         corrected = data.get("corrected")
@@ -181,10 +181,10 @@ class PredictRoutes:
                 return
         else:
             flt = data.get("filter") if data.get("filter") in FILTERS else "all"
-            cls, date = data.get("cls") or None, data.get("date") or None
-            rows, _ = predictions.index.page(flt, cls, date, 0, 0, PREDICT_CORRECT if corrected is None else bool(corrected))
+            cls, date, view = data.get("cls") or None, data.get("date") or None, data.get("view") or None
+            rows, _ = predictions.index.page(flt, cls, date, 0, 0, PREDICT_CORRECT if corrected is None else bool(corrected), view)
             ids = [r["id"] for r in rows]
-            source = {"filter": flt, "cls": cls, "date": date}
+            source = {"filter": flt, "cls": cls, "date": date, "view": view}
         try:
             result = export_predictions(ids, corrected, bool(data.get("originals")), source)
         except ValueError as e:
@@ -253,7 +253,8 @@ class PredictRoutes:
                 limit, offset = 60, 0
             corrected = query.get("corrected", ["1" if PREDICT_CORRECT else "0"])[0] != "0"
             rows, totals = predictions.index.page(flt if flt in FILTERS else "all", query.get("cls", [""])[0] or None,
-                                                  query.get("date", [""])[0] or None, limit, offset, corrected)
+                                                  query.get("date", [""])[0] or None, limit, offset, corrected,
+                                                  query.get("view", [""])[0] or None)
             self._send_json({"rows": rows, "totals": totals, "status": predictions.index.status(), "job": predictions.read_job(),
                              "live": predictions.read_live()})
             return
