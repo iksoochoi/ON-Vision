@@ -8,14 +8,12 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': 
 const VIEWS = ['front', 'left', 'right', 'back', 'top'];   // the order of the pictures on the page
 const RECENT = 20;
 const POLL_MS = 10000;
-const PIN_MS = 15000;      // a shoe picked in the recent list stays this long, then the page follows the latest again
 const GAP_CLASS = 'Bonding_gap';
 
 let summary = null;
 let shown = null;          // the set on the card
 let latest = null;         // the newest set of the last summary
-let pinned = null;         // a set picked by hand
-let pinTimer = null;
+let pinned = null;         // a set picked in the recent list: it stays until the verdict of a new shoe comes
 let detail = null;         // {id, result, context} of the card
 let loading = false;
 let again = false;
@@ -55,6 +53,7 @@ async function load() {
     const newest = summary.recent[0] || null;
     const changed = newest && newest.id !== latest;
     latest = newest ? newest.id : '';
+    if (changed && !first) pinned = null;   // a new shoe was inspected: show it instead of the picked one
     renderSide();
     renderStatus();
     const want = pinned || latest;
@@ -165,7 +164,7 @@ async function showSet(id, flash) {
   card.className = `mon-card ${s}`;
   if (flash) { void card.offsetWidth; card.classList.add('flash'); }
   $('verdict').innerHTML = `<span class="mon-word">${WORD[s]}</span><span class="mon-time">${esc(hms(res.timestamp))}</span>` +
-    (pinned ? '<span class="mon-pin">picked · back to the latest shoe soon</span>' : '');
+    (pinned ? '<span class="mon-pin">picked · the next new shoe replaces it</span>' : '');
   const p = shoeParts(res.shoe_id);
   $('shoeLine').innerHTML = `<span class="prod">${esc(p.prod)}</span><span class="side">${esc(p.side)}</span>` +
     `<span class="full">${esc(res.shoe_id || id)}</span>`;
@@ -218,9 +217,7 @@ async function showSet(id, flash) {
 }
 
 function pick(id) {
-  clearTimeout(pinTimer);
   pinned = id === latest ? null : id;
-  if (pinned) pinTimer = setTimeout(() => { pinned = null; load(); }, PIN_MS);
   showSet(id, false);
 }
 
