@@ -1,4 +1,4 @@
-"""The site QC workbook (the weekly "CTC_LS Shoes QC_raw data (...).xlsx", sheet 'Master data_cell 1': one row per
+"""The site QC workbook (the weekly "CTC_LS Shoes QC_raw data (...).xlsx", sheet 'Master data_cell 1', from 11.30 'Master data_All': one row per
 inspection) made into one row per shoe, the QR trusted (unit, L/R, size from the QR, not from the sheet's columns).
 
     read_xlsx(path, sheet)        the rows of a sheet, standard library only (no openpyxl needed to read)
@@ -21,9 +21,16 @@ from datetime import date, datetime, timedelta
 from xml.etree import ElementTree as ET
 
 MASTER = "Master data_cell 1"
+# the sheet of the inspection rows, by its name in the weekly workbooks: 'Master data_cell 1' until 11.23~11.28,
+# 'Master data_All' from 11.30-12.05 (all three cells; the QR only on the rows of Cell 1, the W1 line). Another name
+# that starts with 'Master data' is taken too.
+MASTER_SHEETS = (MASTER, "Master data_All")
+NOT_TYPES = {"cell"}   # named columns after the type columns that are not a defect type (11.30-12.05: 'Cell')
 X = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
-QR_RE = re.compile(r"^(ON1[A-Z]{2}-[A-Z]-[A-Z])[#-](\d+)(T?)([LR])EQBB([A-Z]{1,2}?)K1(W\d[AB])(\d)(\d{4})([LR])$")
+# the lot: EQBB + 1-2 letters until 11.28 (EQBBAQK1, EQBBEWK1), EQB + 3 letters from 11.30 (EQBEABK1, EQBEATK1; 11.30-12.05:
+# 1,998 of 2,474 QR rows were left out as 'not a shoe QR' before this)
+QR_RE = re.compile(r"^(ON1[A-Z]{2}-[A-Z]-[A-Z])[#-](\d+)(T?)([LR])EQB(?:B)?([A-Z]{1,3}?)K1(W\d[AB])(\d)(\d{4})([LR])$")
 MULTIPLE = "Multiple types"
 SHOE_COLS = ["Date", "QR", "Model (QR)", "Unit (QR)", "L/R (QR)", "Size (QR)", "Last", "Lot", "Serial", "Rows", "Result", "Defect type",
              "Types recorded", "Conflict: types recorded", "Original rows"]
@@ -43,6 +50,14 @@ def _col(ref):
 def sheet_names(path):
     with zipfile.ZipFile(path) as z:
         return [s.get("name") for s in ET.fromstring(z.read("xl/workbook.xml")).iter(f"{X}sheet")]
+
+
+def master_sheet(names):
+    """The name of the inspection rows sheet among these sheet names (see MASTER_SHEETS), or None."""
+    for n in MASTER_SHEETS:
+        if n in names:
+            return n
+    return next((n for n in names if str(n).strip().lower().startswith("master data")), None)
 
 
 def read_xlsx(path, sheet_name):
@@ -111,9 +126,11 @@ def _text(v):
 
 def process_master(path):
     """The inspection rows with a QR and the shoes of a site QC workbook. Raises ValueError when it is not one."""
-    rows = read_xlsx(path, MASTER) if MASTER in sheet_names(path) else None
-    if rows is None:
-        raise ValueError(f"no sheet '{MASTER}' (it has: {', '.join(sheet_names(path))}): not a site QC workbook")
+    MASTER = master_sheet(sheet_names(path))   # the name in this workbook (the messages below name it)
+    if MASTER is None:
+        raise ValueError(f"no sheet '{' / '.join(MASTER_SHEETS)}' (it has: {', '.join(sheet_names(path))}): "
+                         "not a site QC workbook")
+    rows = read_xlsx(path, MASTER)
     if not rows:
         raise ValueError(f"the sheet '{MASTER}' is empty")
     names = [_text(h) for h in rows[0]]
@@ -123,7 +140,8 @@ def process_master(path):
         raise ValueError(f"'{MASTER}': no 'OK' / 'Defect' column in the first row") from None
     width = max(len(r) for r in rows)
     # the defect type columns: after 'Defect', up to the last named column (Contamination ... Spray Gap)
-    types = [i for i in range(i_def + 1, len(names)) if names[i]]
+    # (not a column of NOT_TYPES: 11.30-12.05 has 'Cell' after them; with it the grade columns did not match)
+    types = [i for i in range(i_def + 1, len(names)) if names[i] and names[i].lower() not in NOT_TYPES]
     # the grade columns (a letter or 1 per type, between GRADE and OK): the same types in the same order (2026-11:
     # where both are filled they always agree); used when a row has nothing in the type columns
     i_grade = names.index("GRADE") if "GRADE" in names else 6
@@ -179,21 +197,21 @@ def process_master(path):
     for qr, g in by_qr.items():
         res = sorted({d["Result"] for d in g} - {"(blank)"})
         result = res[0] if len(res) == 1 else ("Conflict" if res else "(blank)")
-        types = []
+        types_of = []   # (until 2026-12-07 'types', which replaced the type columns: the Summary listed one shoe's types)
         for d in g:
             for t in d["types"]:
-                if t not in types:
-                    types.append(t)
-        dtype = (types[0] if len(types) == 1 else MULTIPLE if types else "") if result == "Defect" else ""
+                if t not in types_of:
+                    types_of.append(t)
+        dtype = (types_of[0] if len(types_of) == 1 else MULTIPLE if types_of else "") if result == "Defect" else ""
         f = g[0]
         shoes.append({"day": f["day"], "Date": f"{f['day'][:4]}-{f['day'][4:6]}-{f['day'][6:]}", "QR": qr,
                       "Model (QR)": f["Model (QR)"], "Unit (QR)": f["Unit (QR)"], "L/R (QR)": f["L/R (QR)"], "Size (QR)": f["Size (QR)"],
                       "Last": f["Last"], "Lot": f["Lot"], "Serial": f["Serial"], "Rows": len(g), "Result": result,
-                      "Defect type": dtype, "Types recorded": "; ".join(types) if dtype == MULTIPLE else "",
-                      "Conflict: types recorded": ", ".join(types) if result == "Conflict" else "",
+                      "Defect type": dtype, "Types recorded": "; ".join(types_of) if dtype == MULTIPLE else "",
+                      "Conflict: types recorded": ", ".join(types_of) if result == "Conflict" else "",
                       "Original rows": ", ".join(str(d["Original row"]) for d in g)})
     shoes.sort(key=lambda s: (s["day"], s["Model (QR)"], s["Unit (QR)"], s["Serial"]))
-    return {"data": data, "shoes": shoes, "problems": problems, "type_names": [names[i] for i in types]}
+    return {"data": data, "shoes": shoes, "problems": problems, "type_names": [names[i] for i in types], "sheet": MASTER}
 
 
 def counts(shoes):
@@ -283,8 +301,9 @@ def write_workbook(dst, src_name, sheet, found=None):
     DL = lambda name: get_column_letter(dcols.index(name) + 1)
     days = sorted({s["day"] for s in shoes})
     span = f"{days[0][4:6]}/{days[0][6:]}~{days[-1][4:6]}/{days[-1][6:]}"
-    sm["A1"] = f"QC result per shoe — rows with a QR only ({span}, {MASTER})"; sm["A1"].font = T
-    notes = [f"Source: {src_name}, sheet '{MASTER}'. Only rows with a shoe QR are used.",
+    master = sheet.get("sheet", MASTER)
+    sm["A1"] = f"QC result per shoe — rows with a QR only ({span}, {master})"; sm["A1"].font = T
+    notes = [f"Source: {src_name}, sheet '{master}'. Only rows with a shoe QR are used.",
              "The QR is taken as correct: Unit, L/R and Size come from the QR, not from the sheet's columns "
              f"(they differ on some rows, see Data!{DL('Sheet differs from QR')}).",
              "One shoe = one QR. A QR recorded on several rows with both OK and Defect is 'Conflict' and is left out of the rates.",

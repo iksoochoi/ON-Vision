@@ -271,7 +271,7 @@ def _export(shoes, name, defect_only, any_day, results, set_folder=True, ok_pool
                 "defect_only": defect_only, "any_day": any_day, "limit": 0, "set_folder": set_folder, "ok_per_day": ok_per_day,
                 "problems": [],
                 "from": "QC Export page"}
-        readme, manifest = X.make_texts(P, f"{name} [{Q.MASTER}]", opts, info, C.CAPTURES_DIR)
+        readme, manifest = X.make_texts(P, f"{name} [{(_data.get('sheet') or {}).get('sheet', Q.MASTER)}]", opts, info, C.CAPTURES_DIR)
         with _lock:
             _job["export"].update(total=len(P["entries"]), total_bytes=P["total_zip"], shoes=P["found"], sets=P["sets"],
                                   ok_shoes=len(ok_pick))

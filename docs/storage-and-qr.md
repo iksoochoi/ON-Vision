@@ -59,7 +59,7 @@ QR 위치는 찾았는데 값을 못 읽는 경우(번짐, 반사, 기울어진 
 ## 현장 QC 시트의 신발만 골라 zip으로 (QC Export 화면, `backend.cli.qc_export`)
 현장에서 기록한 정상/불량 엑셀의 QR 값으로, Mac에 저장된 세트를 골라 **판정별 폴더**로 묶습니다. captures 폴더는 읽기만 합니다.
 
-**QC Export 화면(`/qcexport`, 메뉴 맨 아래)**: 매주 오는 현장 QC 엑셀(시트 `Master data_cell 1`)을 **그대로** 올리면
+**QC Export 화면(`/qcexport`, 메뉴 맨 아래)**: 매주 오는 현장 QC 엑셀(시트 `Master data_All`, 11.28까지는 `Master data_cell 1`)을 **그대로** 올리면
 1. Mac에서 신발 1켤레 = 1행으로 정리(QR을 정답으로: 라인·L/R·사이즈·모델은 QR에서)하고, 그날 찍은 세트를 찾아 판정별·불량 유형별 신발 수, 찾은 수, 세트·사진·용량, 못 찾은 신발 목록을 보여 줍니다.
 2. 요약 엑셀(`_QR only`: Summary / Shoes / Data, Found on Mac 포함)을 만들어 내려받게 합니다. **openpyxl 필요**: Mac의 앱 폴더에서 `.venv/bin/python -m pip install openpyxl` 후 앱 재시작(없으면 화면에 안내가 나오고 나머지는 그대로 동작).
 3. "By result"(판정 선택) 또는 "Defect shoes by type"으로 zip을 만듭니다(진행률, 취소). 끝나면 링크로 내려받고, 최근 zip 목록에도 나옵니다. 오른쪽에 옵션대로의 폴더 구조가 보입니다.
@@ -73,7 +73,7 @@ QR 위치는 찾았는데 값을 못 읽는 경우(번짐, 반사, 기울어진 
 .venv/bin/python -m backend.cli.qc_export --xlsx "captures/CTC_LS Shoes QC_raw data (11.10~11.14).xlsx" --dry-run
 .venv/bin/python -m backend.cli.qc_export --xlsx "docs/CTC_LS Shoes QC_raw data (11.05~09)_QR only.xlsx"
 ```
-- 읽는 시트: 현장 QC 엑셀이면 `Master data_cell 1`을 정리해서(backend/storage/qc_sheet.py), `_QR only` 통합 문서면 **Shoes** 시트(신발 1켤레 = 1행: Date, QR, Result, Defect type ...). 같은 열을 가진 .csv도 됩니다. 엑셀은 표준 라이브러리로 읽으므로 zip에는 openpyxl이 필요 없습니다.
+- 읽는 시트: 현장 QC 엑셀이면 `Master data_All`(11.28까지 `Master data_cell 1`, 이름이 `Master data`로 시작하면 됨)을 정리해서(backend/storage/qc_sheet.py; 12월부터 바뀐 QR 로트 형식 `EQB`+3자(예 `EQBEAB`)와 시트 끝의 `Cell` 열(유형 아님)도 처리), `_QR only` 통합 문서면 **Shoes** 시트(신발 1켤레 = 1행: Date, QR, Result, Defect type ...). 같은 열을 가진 .csv도 됩니다. 엑셀은 표준 라이브러리로 읽으므로 zip에는 openpyxl이 필요 없습니다.
 - QR 형식: `ON1<색>-<?>-<?>#<사이즈>[T]<L/R>EQBB<Lot 1~2자>K1<라인><번호><L/R>` (예: ON1WH-B-B#10TREQBBANK1W1B19537R, 11/10부터 ON1GR-L-B 모델과 Lot `BA`·`BK`).
 - 찾는 방법: 엑셀 QR 값(`#` 포함)과 세트에 저장된 QR 값(`shoe_id`)이 **정확히 같은** 세트. 기본은 **엑셀 Date와 같은 날** 찍은 세트만(`--any-day`면 모든 날). QR을 못 읽은 세트(no-id)는 맞출 수 없어 들어가지 않습니다.
 - 결과: `exports/qc_<첫날>_<마지막날>_<시각>.zip` (원본 크기 사진, 압축 없이 저장)

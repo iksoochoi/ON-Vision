@@ -221,7 +221,7 @@ function render(s) {
   $('stageChip').className = 'chip ' + (stage === 'error' ? 'warn' : stage === 'done' || stage === 'ready' ? 'ok' : '');
   $('stepLine').textContent = s.name ? `${s.name}${s.step ? ' — ' + s.step : ''}` : '';
   $('dropText').textContent = stage === 'reading' ? 'Reading…'
-    : 'Drop the weekly QC workbook here, or click to choose it (.xlsx with the sheet \'Master data_cell 1\', as it comes)';
+    : 'Drop the weekly QC workbook here, or click to choose it (.xlsx with the sheet \'Master data_All\' or \'Master data_cell 1\', as it comes)';
   $('drop').classList.toggle('busy', stage === 'reading' || stage === 'exporting');
   const readErr = stage === 'error' && !s.preview;
   if (readErr) showError(s.error);

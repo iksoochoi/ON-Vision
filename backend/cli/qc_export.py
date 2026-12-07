@@ -60,7 +60,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # also runnable as a plain file
 
-from backend.storage.qc_sheet import MASTER, MULTIPLE, process_master, read_xlsx, sheet_names, to_day  # noqa: E402
+from backend.storage.qc_sheet import MULTIPLE, master_sheet, process_master, read_xlsx, sheet_names, to_day  # noqa: E402
 
 RESULT_FOLDERS = {"OK": "OK", "Defect": "Defect", "Conflict": "Conflict", "(blank)": "NoResult", "": "NoResult"}
 FOLDER_ORDER = ["OK", "Defect", "Conflict", "NoResult"]
@@ -171,12 +171,13 @@ def with_folders(shoes):
 
 def read_sheet(path, sheet_name):
     """(shoes, problems, processed) of a .csv, a "_QR only" workbook (sheet_name, default Shoes) or a site QC workbook
-    (no such sheet but 'Master data_cell 1': processed here; processed = process_master()'s result, else None)."""
+    (no such sheet but 'Master data_cell 1' / 'Master data_All': processed here; processed = process_master()'s result,
+    else None)."""
     if path.suffix.lower() == ".csv":
         with open(path, encoding="utf-8-sig", newline="") as f:
             return (*shoes_from_rows([list(r) for r in csv.reader(f)], path.name), None)
     names = sheet_names(path)
-    if sheet_name not in names and MASTER in names:
+    if sheet_name not in names and master_sheet(names):
         try:
             sheet = process_master(path)
         except ValueError as e:
@@ -448,7 +449,7 @@ def main():
     from backend.storage.paths import ID_RE, image_path, primary_role, qr_prefix, time_key
 
     all_shoes, bad, processed = read_sheet(sheet_path, args.sheet)
-    shown = f"{sheet_path.name} [{MASTER if processed else args.sheet}]"
+    shown = f"{sheet_path.name} [{processed['sheet'] if processed else args.sheet}]"
     shoes = select(all_shoes, args.result, args.defect_only)
     if args.ok_per_day and not args.defect_only:
         raise SystemExit("--ok-per-day goes with --defect-only")
