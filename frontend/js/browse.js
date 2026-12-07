@@ -515,7 +515,7 @@ async function init() {
   try {
     const st = await getJson('/api/state?light=1');
     apiCams = st.cams.map((c) => c.role);
-    document.title = 'ON Data Collector';
+    document.title = 'ON-Vision QC';
   } catch (e) { /* the page works without it */ }
   let want;                                           // which shoe to open first
   if (params.get('sample')) {

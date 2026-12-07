@@ -6,6 +6,7 @@ from datetime import datetime
 
 import cv2
 
+from ..camera.registry import registry
 from ..core.config import PREDICT_CORRECT, PREDICT_SEG_GROW
 from ..core.events import broadcast
 from ..storage import cutout, gap_calib, predictions
@@ -224,6 +225,22 @@ class PredictRoutes:
         self.end_headers()
         self.wfile.write(data)
 
+    def _get_summary(self, query):
+        """GET /api/predict/summary?date=yyyy-mm-dd&limit= (the Monitor page) -> {"date", "day" (the counts of that day),
+        "recent" (the latest results, newest first), "corrected", "status" (the worker: alive, pending ...), "live" (new
+        sets are predicted), "cams": [{"role", "online"}]}. date: today when not given."""
+        date = query.get("date", [""])[0] or datetime.now().strftime("%Y-%m-%d")
+        try:
+            datetime.strptime(date, "%Y-%m-%d")
+            limit = min(MAX_LIMIT, max(1, int(query.get("limit", ["20"])[0])))
+        except ValueError:
+            self.send_error(400, "date: yyyy-mm-dd, limit: a number")
+            return
+        out = predictions.index.summary(date, limit, PREDICT_CORRECT)
+        out.update(date=date, corrected=PREDICT_CORRECT, status=predictions.index.status(), live=predictions.read_live(),
+                   cams=[{"role": s.role, "online": bool(s.online)} for s in registry.slots()])
+        self._send_json(out)
+
     def _get_predict(self, rest, query):
         """/api/predict?filter=all|defect|ok|error&cls=&date=&limit=&offset=&corrected=1|0 -> {"rows", "totals", "status"}
         /api/predict/<id>                                                      -> {"result", "views", "primary"}
@@ -236,6 +253,9 @@ class PredictRoutes:
             return
         if rest == "calib":
             self._get_calib()
+            return
+        if rest == "summary":
+            self._get_summary(query)
             return
         if rest == "calib/template":
             self._send_template(query)

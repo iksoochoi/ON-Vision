@@ -536,6 +536,21 @@ class PredictIndex:
             totals["recur_min"] = PREDICT_RECUR_MIN
             return picked[offset:offset + limit if limit else None], totals
 
+    def summary(self, date, recent=20, corrected=True):
+        """The Monitor page: the counts of one day ("2026-12-07") and the latest results of all days, newest first.
+        -> {"day": {"inspected", "defect", "ok", "error"}, "recent": [rows, short]}"""
+        day_rows, _ = self.page("all", None, date, 0, 0, corrected)
+        day = {"inspected": 0, "defect": 0, "ok": 0, "error": 0}
+        for r in day_rows:
+            if r["error"] or r["defect"] is None:
+                day["error"] += 1
+            else:
+                day["inspected"] += 1
+                day["defect" if r["defect"] else "ok"] += 1
+        rows, _ = self.page("all", None, None, recent, 0, corrected)
+        keys = ("id", "time", "shoe_id", "defect", "error", "classes", "defect_views", "gap_views")
+        return {"day": day, "recent": [{k: r.get(k) for k in keys} for r in rows]}
+
     def remove(self, sample_ids):
         with self._lock:
             for sid in sample_ids:

@@ -10,7 +10,7 @@
 
 ## 자동 시작 서비스 (`bin/install_launchd.sh`)
 - `install` / `uninstall` / `restart` / `stop` / `start` / `status` / `logs` / `ui` / `quiet-install` / `quiet-uninstall`. 앱 로그는 `logs/labeler.log`.
-- **화면 자동 표시**: `install`은 앱 서비스(`com.on.labeling`)와 함께, 로그인할 때 브라우저로 실시간 화면(`http://localhost:8090/`)을 여는 작은 서비스(`com.on.labeling.ui`, 로그 `logs/ui.log`)도 설치합니다. 앱이 응답할 때까지(최대 3분) 기다렸다가 한 번만 엽니다. 앱이 재시작되어도 다시 열지 않습니다(열린 화면은 알아서 다시 연결됩니다). `./bin/install_launchd.sh ui`로 지금 바로 열 수도 있습니다.
+- **화면 자동 표시**: `install`은 앱 서비스(`com.on.labeling`)와 함께, 로그인할 때 브라우저로 메인 화면(Monitor, `http://localhost:8090/`)을 여는 작은 서비스(`com.on.labeling.ui`, 로그 `logs/ui.log`)도 설치합니다. 앱이 응답할 때까지(최대 3분) 기다렸다가 한 번만 엽니다. 앱이 재시작되어도 다시 열지 않습니다(열린 화면은 알아서 다시 연결됩니다). `./bin/install_launchd.sh ui`로 지금 바로 열 수도 있습니다.
   - `.env`의 `ON_OPEN_BROWSER=0`이면 화면을 열지 않고, `ON_BROWSER_APP`으로 브라우저를 고르며(비우면 기본 브라우저, 예: `Safari`, `Google Chrome`), `ON_BROWSER_KIOSK=1`이면 주소창 없는 전체화면으로 엽니다(Chrome 계열만, 별도 프로필 사용, 끄려면 Cmd+Q). 이 값들은 바꿔도 다시 설치할 필요가 없습니다.
 - LaunchAgent라서 **로그인된 세션에서만** 실행됩니다. 재부팅 후 자동 실행하려면 시스템 설정 → 사용자 및 그룹 → 자동 로그인을 켜세요. 화면도 그 데스크톱에 열립니다.
 - **프로젝트가 `~/Desktop`, `~/Documents`, `~/Downloads` 아래에 있으면 서비스가 시작되지 못합니다.** 로그에 `Operation not permitted`가 반복되고 `status`에 종료 코드 126이 보입니다. 위 "맥으로 옮길 때"처럼 폴더 밖(예: `~/apps/on_data_collector`)으로 옮기고 `./bin/setup_mac.sh`를 다시 실행한 뒤 `install` 하세요.

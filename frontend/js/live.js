@@ -770,7 +770,7 @@ function renderAll(st) {
   bgChip.textContent = `${refRole.toUpperCase()} · ` + (bg.exists ? 'Background ' + bg.updated.replace('T', ' ') : 'No background');
   bgChip.className = 'chip ' + (bg.exists ? 'ok' : 'warn');
   renderCounts(st.counts, st.auto_count);
-  document.title = 'ON Data Collector';
+  document.title = 'ON-Vision QC';
   renderQr(st.qr && st.qr.latest);
 }
 

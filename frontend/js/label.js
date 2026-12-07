@@ -621,7 +621,7 @@ new EventSource('/events?topics=data').onmessage = (e) => {
   await loadCategories();
   try {
     const ui = (await (await fetch('/api/state')).json()).ui;
-    document.title = 'ON Data Collector';
+    document.title = 'ON-Vision QC';
     $('filter').value = ui.default_filter;
   } catch (e) {}
   if (pendingSelectId) $('filter').value = 'all';

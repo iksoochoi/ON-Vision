@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the app as a macOS LaunchAgent: starts at login, restarts after a crash or an unplugged camera,
-# and opens the live screen in a browser at login (a second, small agent that runs `_open_ui` below).
+# and opens the main screen (Monitor) in a browser at login (a second, small agent that runs `_open_ui` below).
 #   ./bin/install_launchd.sh install     create + start both agents
 #   ./bin/install_launchd.sh uninstall   stop + remove both
 #   ./bin/install_launchd.sh restart     restart the app
