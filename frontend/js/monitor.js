@@ -190,17 +190,30 @@ async function showSet(id, flash) {
 
   const roles = VIEWS.filter((r) => (data.views || []).includes(r) || views[r])
     .concat((data.views || []).filter((r) => !VIEWS.includes(r)));
-  $('views').innerHTML = roles.map((role) => {
+  const cells = roles.map((role) => {
     const view = views[role];
     const dets = view && s !== 'error' ? decisive(view.detections || [], ((ctx.views || {})[role] || {}).detections) : [];
     const g = ((res.gap || {}).views || {})[role];
     const bad = s === 'defect' && (dets.length || (g && g.defect));
     const note = s !== 'error' && g && g.defect && g.max_mm != null ? `bonding gap ${Number(g.max_mm).toFixed(1)} mm` : '';
+    // a camera with the defect is shown big: the full picture, the thumbnail would be blurred
     const pic = (data.views || []).includes(role)
-      ? `<div class="pred-box" data-role="${esc(role)}"><img alt="" src="${imageUrl(id, role, 'thumb')}">${s === 'error' ? '' : gapSvg(g)}${boxes(dets)}</div>`
+      ? `<div class="pred-box" data-role="${esc(role)}"><img alt="" src="${imageUrl(id, role, bad ? 'image' : 'thumb')}">` +
+        `${s === 'error' ? '' : gapSvg(g)}${boxes(dets)}</div>`
       : '<div class="missing">no picture</div>';
-    return `<div class="mon-view${bad ? ' bad' : ''}"><div class="cap">${esc(role)}<span>${esc(note)}</span></div>${pic}</div>`;
-  }).join('');
+    return { bad, html: `<div class="mon-view${bad ? ' bad' : ''}"><div class="cap">${esc(role)}<span>${esc(note)}</span></div>${pic}</div>` };
+  });
+  // a defect: the cameras that found it big on top, the other cameras small in a row under them
+  const big = cells.filter((c) => c.bad);
+  const box = $('views');
+  if (big.length) {
+    box.className = 'mon-views focus';
+    box.innerHTML = `<div class="mon-big" style="--n:${Math.min(big.length, 3)}">${big.map((c) => c.html).join('')}</div>` +
+      `<div class="mon-small">${cells.filter((c) => !c.bad).map((c) => c.html).join('')}</div>`;
+  } else {
+    box.className = 'mon-views';
+    box.innerHTML = cells.map((c) => c.html).join('');
+  }
   document.querySelectorAll('#recent li').forEach((li) => li.classList.toggle('sel', li.dataset.id === id));
 }
 

@@ -44,6 +44,17 @@
 .mon-view .pred-box img { width: auto; max-width: 100%; max-height: max(160px, var(--pic-h)); }
 .mon-view .missing { height: max(160px, var(--pic-h)); display: flex; align-items: center; justify-content: center; color: var(--dim);
                      font-size: 13px; }
+/* a defect: the cameras that found it big (the room of the two rows less a small row), the others small under them */
+.mon-views.focus { display: flex; flex-direction: column; gap: 12px; }
+.mon-big { display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: 12px; }
+.mon-small { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.mon-small:empty { display: none; }
+.monitor-page { --big-h: max(240px, calc(100vh - var(--chrome-h, 90px) - 34px - 360px - 110px)); }
+.mon-big .pred-box img { max-height: var(--big-h); }
+.mon-big .missing { height: var(--big-h); }
+.mon-small .pred-box img { max-height: 110px; }
+.mon-small .missing { height: 110px; }
+.mon-small .cap { padding: 3px 8px; font-size: 12px; }
 .mon-next { color: var(--dim); font-size: 16px; min-height: 22px; }
 .mon-next b { color: var(--accent); }
 
