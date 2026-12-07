@@ -29,13 +29,13 @@ How (one picture: the camera that read the QR, left for an L shoe, right for an 
     label) QR sides without an edge. The midsole edge is smoothed hard (robust local fit, a moulded line: misreadings
     such as a shadow at the toe drop out), the upper edge lightly (a gap shows there); 3 mm at both ends left out.
     Result: the largest gap (running median over 4 mm), the median, the length over the limit, and those parts.
-    A defect = over the limit for OVER_MIN_MM along the shoe.
+    A defect = over the limit for OVER_MIN_MM along the shoe, in an 'ok' measurement ('unsure' is not a defect: ALGO 14).
 Checked on ON1WH-B-B#10TREQBBAQK1W1B29962R 20261106_174909_618 (right): about 5.4 mm, the edges where a person sees
 them. The band is the top face of the midsole seen at an angle: the real gap is the same or larger than measured.
 The scale is the QR's: right for the side near it; the toe and the heel turn away from the camera (and the band is
 seen more from above there), so a value far from the QR is less exact.
 A measurement is 'ok', 'unsure' (few columns found an edge, or the edges are not parallel), 'fail' (with why), or
-'none' (not measured, with why).
+'none' (not measured, with why). Only an 'ok' measurement can be a defect (from 2026-12-07; before, 'unsure' too).
 The cam plate (2026-11-18): the metal plate on top of every last is the same on all sizes; found by template matching
 (plate/, made by plate_calib.py) it gives the scale too. With a QR on the shoe: result 'scale' = 'qr', the plate's
 scale beside it ('plate_diff_pct'; 'check' when more than 5% apart). Without (no QR position, read by another camera,
@@ -84,6 +84,12 @@ under the longest where both are seen is measured instead (the longest of such).
 lines (first try) took print at the toe (the line falls towards the toe): 12367L left a false 10 mm. qc_1105-1121
 1,075 sets x 2 sides: the line changed on 4 sides (all 4 from the top outline of the upper to the true line), no verdict
 changed. The two ON1BL sets (only the drawn 2000 px copies here): the true line, 4.7 / 2.4 mm, no defect.
+2026-12-07 (ALGO 14): predict_20261207_163403 (the Mac, ON1BL, the QR on the last): 21629L left read 13.0 mm over 82 mm,
+both lines one layer up on the translucent upper (the end of the dark spray, a band inside the beige part). The 4
+starts followed were all on the upper; the true line (beige upper end - white band - ledge) was the 5th. Only with the
+site's cam plate scale (0.0779): with this PC's default calibration (0.0784) the starts differ and the true line was
+found - a 0.6% scale change moved the result. Now up to NOQR_TRACES 8 starts, and the followed lines with a gap band
+NOQR_BAND_DARK darker than the brightest are left out before _pick_longest (band 123-132 on the upper, 230 true).
 """
 import argparse
 import json
@@ -96,7 +102,9 @@ import numpy as np
 
 QR_MM = 13.0          # the side of the printed QR code (not the label)
 LIMIT_MM = 5.0        # more than this is a bonding gap defect (until 2026-11-19 4.0; see OVER_MIN_MM)
-ALGO = 13             # change when the measurement changes: older cached results are measured again
+ALGO = 14             # change when the measurement changes: older cached results are measured again
+                      # (14, 2026-12-07: no QR: up to 8 starts followed (was 4), and a followed line with a gap band
+                      # much darker than the brightest one's is not measured, see _pick_trace)
                       # (13, 2026-11-30: no QR: a followed line clearly under the longest one where both are seen
                       # and at least 0.6 as long is measured instead of it, see _pick_trace)
                       # (12, 2026-11-25: midsole points under a bright line much darker than the line's own left out)
@@ -279,7 +287,7 @@ def measure(gray, view, pts_norm, limit=LIMIT_MM, blurred=None):
         out.update(status="unsure", why=f"edges found in {keep.sum()} of {n} columns")
     else:
         out["status"] = "ok"
-    out["defect"] = out["status"] != "fail" and out["gap_mm"] > limit
+    out["defect"] = out["status"] == "ok" and out["gap_mm"] > limit   # unsure: not a defect (ALGO 14, 2026-12-07)
     out["_seed"] = (xs[keep], yr[keep], yg[keep])   # for measure_full (not in the result)
     return out
 
@@ -309,7 +317,9 @@ def _trace(gray, side, seed, box, d_heel, blurred=None):
     def lit(x, g):
         """the bright line just above a midsole point (the top of the white midsole)"""
         gi, xi = int(g) - y_top, min(W - 1, max(0, int(x)))
-        return float(G[max(0, gi - int(0.35 * side)):max(1, min(len(G), gi + 1)), xi].max())
+        hi = max(1, min(len(G), gi + 1))
+        lo = min(max(0, gi - int(0.35 * side)), hi - 1)   # a point under the band (ALGO 14, more starts): its last row
+        return float(G[lo:hi, xi].max())
 
     def find(x, pr, pg, weak_ok=True):
         """The midsole edge first (the brightest line near where it is expected, then the steepest drop), then the
@@ -576,7 +586,7 @@ def measure_full(gray, view, pts_norm, box=None, limit=LIMIT_MM, local=None, tra
         out["_prof"] = {"x": x.tolist(), "rs": rs.tolist(), "gs": gs.tolist(), "found": (np.array([p[3] for p in tr])
                         & g_ok & ~slid).tolist(), "slid": slid.tolist(), "ends": ends.tolist(), "trim": trim, "colw": colw, "mmpx": mmpx, "gap": gap.tolist()}
     out["over_min_mm"] = OVER_MIN_MM
-    out["defect"] = out["status"] != "fail" and out["over_mm"] >= OVER_MIN_MM
+    out["defect"] = out["status"] == "ok" and out["over_mm"] >= OVER_MIN_MM   # unsure: not a defect (ALGO 14)
     return out
 
 
@@ -795,14 +805,56 @@ def side_of(meta):
 
 NOQR_FX = (0.30, 0.45, 0.60)   # no QR: the window started at these parts of the shoe box (along the shoe) ...
 NOQR_STEP = 0.4                # ... and every this many (virtual) QR sides from top to bottom of the box
-NOQR_TRACES = 4                # different starts followed along the shoe (see _pick_trace for the one measured)
+NOQR_TRACES = 8                # different starts followed along the shoe (see _pick_trace for the one measured; until
+# ALGO 14 4: ON1BL 21629L left 2026-12-07, the true line was the 5th start, the 4 before it all on the upper)
+NOQR_BAND_DARK = 50            # a followed line whose gap band (between its two edges, the median over its found
+# columns) is this much darker than the brightest band of the followed lines is not measured (ALGO 14): the true gap is
+# the white midsole; a line on the translucent upper has a grey band (21629L left: 123-132 against 230; the outsole at
+# the toe 38-53 against 214, 38743R right)
+NOQR_SAME_PART = 0.9           # the picked line from an 'unsure' start: a line from an 'ok' start found at least this
+NOQR_SAME_SIDES = 0.05         # part as long, its midsole within this many QR sides of it, is measured instead
 NOQR_LONG_PART = 0.6           # a followed line this part as long as the longest ...
 NOQR_LOWER = 0.5               # ... and this many QR sides (~6 mm) under it where both are seen is measured instead
 NOQR_OVERLAP = 20              # ... over at least this many common columns (see _pick_trace)
 NOQR_MIN_INL = 0.4             # an 'unsure' start is a candidate with edges in this part of its window
 
 
-def _pick_trace(traced, side):
+def _band(gray, tr):
+    """The median brightness of the gap band of a followed line: between its upper and midsole edge (a few px in
+    from each), over its found columns."""
+    H = gray.shape[0]
+    vals = [float(np.median(gray[int(r) + 3:max(int(r) + 4, int(g) - 2), int(x)]))
+            for x, r, g, ok in tr if ok and r == r and g == g and 0 <= int(r) + 3 < H]
+    return float(np.median(vals)) if vals else 0.0
+
+
+def _pick_trace(traced, side, gray=None):
+    """(with gray, ALGO 14) The followed lines whose gap band is NOQR_BAND_DARK darker than the brightest band are
+    left out first (a line on the translucent upper or on the outsole: the gap is the white midsole). Then:"""
+    if gray is not None and len(traced) > 1:
+        bands = [_band(gray, t[2][2]) for t in traced]
+        top = max(bands)
+        traced = [t for t, b in zip(traced, bands) if b >= top - NOQR_BAND_DARK]
+    best = _pick_longest(traced, side)
+    if best[0].get("status") == "ok":
+        return best
+    # the same line followed from another start: the one from a start window that was ok (with 8 starts the longest
+    # was sometimes a start 'unsure' - edges not parallel in its window - and the result took that status, 29907R right)
+    def mid(tr):
+        return {int(x): g for x, _, g, ok in tr if ok}
+    b = mid(best[2])
+    same = []
+    for t in traced:
+        if t[2][0].get("status") != "ok" or t[0] < NOQR_SAME_PART * len(b):
+            continue
+        m = mid(t[2][2])
+        common = [abs(m[x] - b[x]) for x in b if x in m]
+        if len(common) >= NOQR_OVERLAP and np.median(common) < NOQR_SAME_SIDES * side:
+            same.append(t)
+    return max(same, key=lambda t: t[0])[2] if same else best
+
+
+def _pick_longest(traced, side):
     """The followed start to measure (ALGO 13, 2026-11-30): the longest found line, unless another one found over at
     least NOQR_LONG_PART of its length lies clearly UNDER it (median NOQR_LOWER QR sides lower where both have found
     midsole points, at least NOQR_OVERLAP columns): then the longest of those (not the lowest: the outsole lugs at
@@ -873,7 +925,7 @@ def measure_noqr(gray, view, mmpx, box, limit=LIMIT_MM):
         traced.append((sum(p[3] for p in tr), (tx, np.array([p[1] for p in tr])), (r, pts, tr)))
         if len(traced) >= NOQR_TRACES:
             break
-    r, pts, tr = _pick_trace(traced, side)
+    r, pts, tr = _pick_trace(traced, side, gray)
     out = measure_full(gray, view, pts, box, limit, local=r, trace=tr)
     out["starts"] = len(traced)
     return out
