@@ -90,6 +90,11 @@ starts followed were all on the upper; the true line (beige upper end - white ba
 site's cam plate scale (0.0779): with this PC's default calibration (0.0784) the starts differ and the true line was
 found - a 0.6% scale change moved the result. Now up to NOQR_TRACES 8 starts, and the followed lines with a gap band
 NOQR_BAND_DARK darker than the brightest are left out before _pick_longest (band 123-132 on the upper, 230 true).
+2026-12-08 (ALGO 15): (A) a measurement that is not 'ok' (unsure / fail) keeps its numbers but not its lines
+(drop_lines): never a defect, and its lines were where the edges were lost (qc_1130-1205 Over_spray: the overspray over
+the midsole, ON RUNNING - drawn, they looked wrong). (B) no QR: when the first followed start ('ok') measures clearly
+under the limit along the shoe (max < EARLY_MAX_MM, found >= EARLY_FOUND_PCT, measured >= EARLY_PART of the shoe box),
+the other starts are not followed (up to 8 since ALGO 14): faster on most sets.
 """
 import argparse
 import json
@@ -102,7 +107,7 @@ import numpy as np
 
 QR_MM = 13.0          # the side of the printed QR code (not the label)
 LIMIT_MM = 5.0        # more than this is a bonding gap defect (until 2026-11-19 4.0; see OVER_MIN_MM)
-ALGO = 14             # change when the measurement changes: older cached results are measured again
+ALGO = 15             # change when the measurement changes: older cached results are measured again
                       # (14, 2026-12-07: no QR: up to 8 starts followed (was 4), and a followed line with a gap band
                       # much darker than the brightest one's is not measured, see _pick_trace)
                       # (13, 2026-11-30: no QR: a followed line clearly under the longest one where both are seen
@@ -816,6 +821,9 @@ NOQR_SAME_SIDES = 0.05         # part as long, its midsole within this many QR s
 NOQR_LONG_PART = 0.6           # a followed line this part as long as the longest ...
 NOQR_LOWER = 0.5               # ... and this many QR sides (~6 mm) under it where both are seen is measured instead
 NOQR_OVERLAP = 20              # ... over at least this many common columns (see _pick_trace)
+EARLY_MAX_MM = 4.0             # (ALGO 15) no QR: the first followed start (an 'ok' one) is measured; when its whole
+EARLY_FOUND_PCT = 90.0         # line is clearly under the limit (max under this, found over this part, measured over
+EARLY_PART = 0.5               # this part of the shoe box length) the other starts are not followed (time: most sets)
 NOQR_MIN_INL = 0.4             # an 'unsure' start is a candidate with edges in this part of its window
 
 
@@ -923,6 +931,13 @@ def measure_noqr(gray, view, mmpx, box, limit=LIMIT_MM):
         tr = _trace(gray, side, r["_seed"], box, d, blurred=blurred)
         tx = np.array([p[0] for p in tr])
         traced.append((sum(p[3] for p in tr), (tx, np.array([p[1] for p in tr])), (r, pts, tr)))
+        if len(traced) == 1 and r.get("status") == "ok":   # ALGO 15: clearly no defect on the first line -> done
+            first = measure_full(gray, view, pts, box, limit, local=r, trace=tr)
+            if (first.get("status") == "ok" and first.get("mode") == "full" and first["max_mm"] < EARLY_MAX_MM
+                    and first["found_pct"] >= EARLY_FOUND_PCT
+                    and first["measured_mm"] >= EARLY_PART * (x1 - x0) * mmpx):
+                first.update(starts=1, early=True)
+                return first
         if len(traced) >= NOQR_TRACES:
             break
     r, pts, tr = _pick_trace(traced, side, gray)
@@ -1056,6 +1071,20 @@ def measure_set(js, limit=LIMIT_MM, use_qr=True, view=None, pics=None):
         r.pop("qr", None)
     r["plate"] = plate
     r["channel"] = channel
+    return drop_lines(r)
+
+
+LINE_KEYS = ("upper", "midsole", "over", "max_line", "max_at")
+
+
+def drop_lines(r):
+    """(ALGO 15) A measurement that is not 'ok' keeps its numbers but not its lines: it is never a defect, and its
+    lines are mostly where the edges were lost (print, overspray over the midsole: 2026-12-08 qc_1130-1205 Over_spray
+    37941L right, 28493R right) - drawn, they only look wrong."""
+    if r.get("status") != "ok" and any(k in r for k in LINE_KEYS):
+        for k in LINE_KEYS:
+            r.pop(k, None)
+        r["lines"] = "not kept (not an ok measurement)"
     return r
 
 
