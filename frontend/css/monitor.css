@@ -3,11 +3,11 @@
 .monitor-page { margin-left: var(--side-w); display: grid; grid-template-columns: minmax(0, 1fr) 360px;
                 height: calc(100vh - var(--chrome-h, 90px) - 34px); }
 @media (max-width: 1000px) { .monitor-page { grid-template-columns: 1fr; height: auto; } }
-.mon-main { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; overflow-y: auto; }
+.mon-main { padding: 14px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow-y: auto; }
 .mon-side { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
 
 /* the verdict of the latest (or picked) shoe */
-.mon-card { border-radius: 18px; padding: 18px 24px; background: var(--panel); border: 2px solid var(--line); }
+.mon-card { position: relative; border-radius: 18px; padding: 16px 24px; background: var(--panel); border: 2px solid var(--line); }
 .mon-card.ok { border-color: var(--ok); background: rgba(155, 227, 106, .08); }
 .mon-card.defect { border-color: var(--ng); background: rgba(255, 107, 74, .12); }
 .mon-card.error { border-color: var(--warn); }
@@ -44,8 +44,8 @@
 .mon-view .pred-box img { width: auto; max-width: 100%; max-height: max(160px, var(--pic-h)); }
 .mon-view .missing { height: max(160px, var(--pic-h)); display: flex; align-items: center; justify-content: center; color: var(--dim);
                      font-size: 13px; }
-/* a defect: the cameras that found it big on the left (the room of the two rows), the others small in a column on the
-   right (four of them stacked in the same height) */
+/* a defect: the cameras that found it big on the left, the others small in a column on the right (four of them stacked
+   in the same height). monitor.js sets --big-h / --small-h to the height left under the card; these are the fallback. */
 .mon-views.focus { display: flex; flex-direction: row; align-items: flex-start; gap: 12px; }
 .mon-big { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: 12px; }
 .mon-small { flex: 0 0 clamp(170px, 20%, 300px); display: flex; flex-direction: column; gap: 10px; }
@@ -60,7 +60,8 @@
   .mon-small { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .mon-small .cap { padding: 3px 8px; font-size: 12px; }
-.mon-next { color: var(--dim); font-size: 16px; min-height: 22px; }
+/* 'Inspecting the next shoe…' in the top right corner of the card: no line of its own over the pictures */
+.mon-next { position: absolute; top: 12px; right: 20px; color: var(--dim); font-size: 15px; }
 .mon-next b { color: var(--accent); }
 
 /* the right side */

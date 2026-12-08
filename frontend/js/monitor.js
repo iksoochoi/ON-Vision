@@ -163,8 +163,6 @@ async function showSet(id, flash) {
   const card = $('card');
   card.className = `mon-card ${s}`;
   if (flash) { void card.offsetWidth; card.classList.add('flash'); }
-  $('verdict').innerHTML = `<span class="mon-word">${WORD[s]}</span><span class="mon-time">${esc(hms(res.timestamp))}</span>` +
-    (pinned ? '<span class="mon-pin">picked · the next new shoe replaces it</span>' : '');
   const p = shoeParts(res.shoe_id);
   $('shoeLine').innerHTML = `<span class="prod">${esc(p.prod)}</span><span class="side">${esc(p.side)}</span>` +
     `<span class="full">${esc(res.shoe_id || id)}</span>`;
@@ -177,15 +175,20 @@ async function showSet(id, flash) {
       (per[d.class] = per[d.class] || new Set()).add(role);
     });
   });
-  const tags = Object.entries(per).map(([cls, roles]) => `<span class="tag">${esc(cls)} · ${esc([...roles].join(', '))}</span>`);
+  const why = Object.entries(per).map(([cls, roles]) => `${cls} · ${[...roles].join(', ')}`);
   const gaps = Object.entries((res.gap || {}).views || {}).filter(([, g]) => g.defect);
   if (gaps.length) {
     const max = Math.max(...gaps.map(([, g]) => g.max_mm || 0));
-    tags.push(`<span class="tag">Bonding gap · ${esc(gaps.map(([r]) => r).join(', '))} · max ${max.toFixed(1)} mm</span>`);
+    why.push(`Bonding gap · ${gaps.map(([r]) => r).join(', ')} · max ${max.toFixed(1)} mm`);
   }
+  const tags = why.map((w) => `<span class="tag">${esc(w)}</span>`);
+  // a defect: the headline names the defect (the red card already says it is one), no tag row under it
+  const word = s === 'defect' && why.length ? why.join(' / ') : WORD[s];
+  $('verdict').innerHTML = `<span class="mon-word">${esc(word)}</span><span class="mon-time">${esc(hms(res.timestamp))}</span>` +
+    (pinned ? '<span class="mon-pin">picked · the next new shoe replaces it</span>' : '');
   if (s === 'error') tags.splice(0, tags.length, `<span class="tag soft">Could not be inspected: ${esc(res.error || 'no verdict')}</span>`);
   if (s === 'ok') tags.push('<span class="tag soft">No defect found</span>');
-  $('why').innerHTML = tags.join('');
+  $('why').innerHTML = s === 'defect' && why.length ? '' : tags.join('');
 
   const roles = VIEWS.filter((r) => (data.views || []).includes(r) || views[r])
     .concat((data.views || []).filter((r) => !VIEWS.includes(r)));
@@ -202,7 +205,7 @@ async function showSet(id, flash) {
       : '<div class="missing">no picture</div>';
     return { bad, html: `<div class="mon-view${bad ? ' bad' : ''}"><div class="cap">${esc(role)}<span>${esc(note)}</span></div>${pic}</div>` };
   });
-  // a defect: the cameras that found it big on top, the other cameras small in a row under them
+  // a defect: the cameras that found it big on the left, the other cameras small in a column on the right
   const big = cells.filter((c) => c.bad);
   const box = $('views');
   if (big.length) {
@@ -213,6 +216,7 @@ async function showSet(id, flash) {
     box.className = 'mon-views';
     box.innerHTML = cells.map((c) => c.html).join('');
   }
+  fit();
   document.querySelectorAll('#recent li').forEach((li) => li.classList.toggle('sel', li.dataset.id === id));
 }
 
@@ -249,6 +253,18 @@ $('recent').onclick = (e) => { const li = e.target.closest('li[data-id]'); if (l
 $('views').onclick = (e) => { const b = e.target.closest('.pred-box[data-role]'); if (b) openLightbox(b.dataset.role); };
 $('lbClose').onclick = () => { $('lb').hidden = true; };
 $('lb').onclick = (e) => { if (e.target === $('lb')) $('lb').hidden = true; };
+// the big pictures of a defect take all the height left under the card (down to the note at the bottom)
+function fit() {
+  const box = $('views');
+  if (!box.classList.contains('focus') || window.innerWidth <= 900) return;
+  const main = box.parentElement;
+  const room = main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom) - box.getBoundingClientRect().top;
+  const page = main.parentElement;
+  page.style.setProperty('--big-h', `${Math.max(300, Math.floor(room - 34))}px`);   // less the caption and the border
+  page.style.setProperty('--small-h', `${Math.max(80, Math.floor((room - 3 * 10) / 4 - 30))}px`);
+}
+window.addEventListener('resize', fit);
+if (document.fonts) document.fonts.ready.then(fit);   // the card is taller once the web font is in
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('lb').hidden = true; });
 $('fullBtn').onclick = () => {
   if (document.fullscreenElement) document.exitFullscreen();
