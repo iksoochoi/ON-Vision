@@ -16,23 +16,27 @@ def read_picture(path):
 
 
 YELLOW = (10, 214, 255)
+ORANGE = (28, 159, 255)
 
 
 def draw_gap(out, gap, thick, scale):
-    """The bonding gap of this camera (result["gap"]["views"][camera]) as in the QC viewer: the end of the spray (red),
-    the midsole ledge (green), the parts over the limit (red, see-through), the largest gap (yellow) and its value."""
-    if not gap or not gap.get("upper") or not gap.get("midsole"):
+    """The bonding gap of this camera (result["gap"]["views"][camera]) as on the Predict page: only the parts over the
+    limit, each with its end of the spray (red) and midsole ledge (green), filled red (see-through) on a BONDING GAP
+    camera and orange when not (over the limit along less than over_min_mm: suspect), the largest gap (yellow) and its
+    value. A camera with no part over the limit draws nothing (the whole lines stay in the result: QC viewer)."""
+    runs = (gap or {}).get("over") or []
+    if not runs or not gap.get("upper") or not gap.get("midsole"):
         return out
     h, w = out.shape[:2]
     P = lambda pts: (np.array(pts, dtype=float).reshape(-1, 2) * [w, h]).astype(np.int32)
-    runs = gap.get("over") or []
-    if runs:
-        layer = out.copy()
-        for run in runs:
-            cv2.fillPoly(layer, [P([(x, yr) for x, yr, _ in run] + [(x, yg) for x, _, yg in reversed(run)])], RED)
-        out = cv2.addWeighted(layer, 0.45, out, 0.55, 0)
-    cv2.polylines(out, [P(gap["upper"])], False, RED, thick)
-    cv2.polylines(out, [P(gap["midsole"])], False, GREEN, thick)
+    fill = RED if gap.get("defect") else ORANGE
+    layer = out.copy()
+    for run in runs:
+        cv2.fillPoly(layer, [P([(x, yr) for x, yr, _ in run] + [(x, yg) for x, _, yg in reversed(run)])], fill)
+    out = cv2.addWeighted(layer, 0.45, out, 0.55, 0)
+    for run in runs:
+        cv2.polylines(out, [P([(x, yr) for x, yr, _ in run])], False, RED, thick)
+        cv2.polylines(out, [P([(x, yg) for x, _, yg in run])], False, GREEN, thick)
     if gap.get("max_line"):
         (xa, ya), (xb, yb) = P(gap["max_line"])
         cv2.line(out, (int(xa), int(ya)), (int(xb), int(yb)), YELLOW, thick + 1)
@@ -42,7 +46,7 @@ def draw_gap(out, gap, thick, scale):
                  + (" BONDING GAP" if gap.get("defect") else ""))
         (tw, th), base = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, scale, max(1, thick - 1))
         x0, y0 = max(0, min(int(x) - tw // 2, w - tw - 8)), min(h - th - base - 4, int(y) + 3 * th)
-        cv2.rectangle(out, (x0, y0), (x0 + tw + 8, y0 + th + base + 4), RED if gap.get("defect") else YELLOW, -1)
+        cv2.rectangle(out, (x0, y0), (x0 + tw + 8, y0 + th + base + 4), fill, -1)
         cv2.putText(out, label, (x0 + 4, y0 + th + 1), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), max(1, thick - 1), cv2.LINE_AA)
     return out
 

@@ -44,7 +44,7 @@ ON_PREDICT_MODEL=overspray # overspray | overspray_12-09_adjust_front | poc | pa
   - left·right 사진에는 **기준 초과 구간만** 그려집니다(2026-12-09부터, 전체 선은 QC viewer). 그 구간의 스프레이 끝(빨강)·미드솔 턱(초록)과 반투명 채움(불량인 면은 빨강, 기준은 넘었지만 길이가 모자란 면은 주황 = 의심), 최대 위치(노랑). 기준 초과 구간이 없는 면은 아무것도 그리지 않습니다. Monitor는 불량인 면만 빨강으로 그립니다. 카메라 칸 제목에 `gap 6.8 mm, over 199 mm`.
   - 세트 화면의 **Bonding gap** 표: 카메라별 판정, 측정 상태(`ok` / `unsure` 경계를 찾은 길이가 짧음 / `fail`·`none` 못 잼, 이유), 최대·중앙값, 기준 초과 길이, 따라간 길이, 자(QR / cam plate).
   - 목록에서는 클래스 `Bonding_gap`(세트당 1개)으로 보이고 클래스 필터로 거를 수 있습니다. 보정(corrections)은 모델 박스에만 적용되고 gap에는 적용되지 않습니다.
-  - Save: 저장 사진에 같은 선이 그려지고, `result.json`에 `bonding_gap`(세트)과 카메라별 `views.<카메라>.bonding_gap`이 들어갑니다.
+  - Save: 저장 사진에도 화면과 같이 기준 초과 구간만 그려지고(빨강/주황, 최대 위치와 값 라벨; 초과 구간이 없는 면은 없음), `result.json`에 `bonding_gap`(세트)과 카메라별 `views.<카메라>.bonding_gap`이 들어갑니다.
 - 결과 JSON: `gap` = `{"algo", "limit_mm", "over_min_mm", "ms", "defect", "views": {"left", "right"}}`, 모델만의 판정은 `model_defect`. 이 기능 전에 만든 결과에는 `gap`이 없습니다. gap까지 보려면 **Predict a period**에서 again을 켜고 다시 예측하세요.
 - 속도: 세트(양쪽)당 약 1~2.5초 추가(이 PC 측정; CPU 사용, OpenCV 스레드는 `ON_PREDICT_THREADS`로 제한). 신발 간격 약 10초 안에 들어갑니다.
 - 주의:
