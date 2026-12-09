@@ -182,9 +182,10 @@ exports/predict_20261023_110500.zip
 Predict 화면에서 **불량 탐지 결과만** 지웁니다. 세트와 사진은 그대로 남습니다(`captures/.predict/<id>.json`만 삭제).
 - **선택 삭제**: 목록 왼쪽 체크박스로 세트를 고르고(**select shown**: 보이는 것 모두) **Delete selected**. 체크박스를 눌러도 세트가 열리지는 않습니다.
 - **한 세트**: 세트를 열었을 때 위쪽의 **Delete result**.
+- **필터 삭제**: 판정(Defect/OK/Error), 날짜, class, camera 필터를 걸고 **Delete shown (n)**. 필터에 맞는 세트를 **모두**(아직 목록에 불러오지 않은 아래쪽까지) 지웁니다. 필터가 하나도 없으면 눌리지 않습니다(전체는 아래 전체 삭제). 확인 창에 필터와 개수가 나오고, 그 사이 목록 개수가 바뀌었으면 지우지 않고 다시 보라고 알립니다.
 - **전체 삭제**: **Delete all results**. 확인 창이 한 번 뜹니다.
 - 지우면 워커가 **최근 세트(`ON_PREDICT_MAX_AGE_HOURS`, 24시간 이내)는 다시 예측**합니다. 그래서 설정이나 모델을 바꾼 뒤 "다시 예측"하는 용도로도 씁니다. 더 오래된 세트는 결과 없이 남습니다. 다시 하려면 **Predict a period**(위)를 씁니다.
-- API: `POST /api/predict/delete` 본문 `{"ids": [세트 id, ...]}` 또는 `{"all": true}` → `{"deleted": n}`.
+- API: `POST /api/predict/delete` 본문 `{"ids": [세트 id, ...]}`, `{"all": true}` 또는 `{"match": {"filter", "date", "cls", "view", "corrected"}, "expect": n}`(목록 필터, 개수가 n이 아니면 409) → `{"deleted": n}`.
 - 세트 자체를 지우면(Gallery 삭제) 결과도 함께 지워집니다(원래 동작).
 
 ## 결과 파일

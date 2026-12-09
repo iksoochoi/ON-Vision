@@ -155,10 +155,22 @@ class PredictRoutes:
         self._send_json({"started": bool(started), **zones.status()})
 
     def _delete_predict(self, data):
-        """POST /api/predict/delete. Body: {"ids": [set ids]} (these results) or {"all": true} (every result).
+        """POST /api/predict/delete. Body: {"ids": [set ids]} (these results), {"all": true} (every result) or
+        {"match": {"filter", "cls", "date", "view", "corrected"}, "expect": n} (every result of the list as the page shows it
+        filtered, all pages; 409 when the list no longer has n sets: look again before deleting).
         Only the results go; the sets and their pictures stay. -> {"deleted": n}"""
         ids = data.get("ids")
-        if data.get("all") is True and ids is None:
+        match = data.get("match")
+        if isinstance(match, dict) and ids is None and not data.get("all"):
+            flt = match.get("filter") if match.get("filter") in FILTERS else "all"
+            corrected = PREDICT_CORRECT if match.get("corrected") is None else bool(match.get("corrected"))
+            rows, _ = predictions.index.page(flt, match.get("cls") or None, match.get("date") or None, 0, 0, corrected,
+                                             match.get("view") or None)
+            if not isinstance(data.get("expect"), int) or data["expect"] != len(rows):
+                self.send_error(409, f"the list has {len(rows)} sets now (not {data.get('expect')}): look again")
+                return
+            n = predictions.delete_results([r["id"] for r in rows]) if rows else 0
+        elif data.get("all") is True and ids is None:
             n = predictions.delete_results(None)
         elif isinstance(ids, list) and ids and len(ids) <= 5000 and all(isinstance(i, str) and ID_RE.match(i) for i in ids):
             n = predictions.delete_results(ids)

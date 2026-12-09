@@ -337,7 +337,21 @@ function renderPicked() {
   $('saveSel').textContent = picked.size ? `Save selected (${picked.size})` : 'Save selected';
   $('saveSel').disabled = !picked.size;
   $('delAll').disabled = !totals || !totals.all;
+  // Delete shown: only with a filter (without one it is "Delete all results")
+  const n = totals ? totals.matching : 0;
+  $('delShown').textContent = filterText() && n ? `Delete shown (${n})` : 'Delete shown';
+  $('delShown').disabled = !filterText() || !n;
   $('pickAll').checked = rows.length > 0 && picked.size === rows.length;
+}
+
+// the filters of the list in words ('' = none): verdict, date, class, camera
+function filterText() {
+  const f = [];
+  if (flt !== 'all') f.push(flt === 'ok' ? 'OK' : flt[0].toUpperCase() + flt.slice(1));
+  if ($('dateSel').value) f.push($('dateSel').value);
+  if ($('clsSel').value) f.push('class ' + $('clsSel').value);
+  if ($('camSel').value) f.push($('camSel').value + ' camera');
+  return f.join(' · ');
 }
 
 // Delete: only the RESULTS go (captures/.predict/), the sets and their pictures stay. The worker predicts a set again when
@@ -351,7 +365,7 @@ async function deleteResults(body, question, button) {
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || r.status);
     picked.clear();
-    if (body.all || (body.ids || []).includes(selected)) {
+    if (body.all || body.match || (body.ids || []).includes(selected)) {
       selected = null;
       $('detail').innerHTML = '<div class="empty">Pick a set on the left.</div>';
     }
@@ -622,6 +636,15 @@ $('pickAll').onchange = () => {
 };
 $('delSel').onclick = () => deleteResults({ ids: [...picked] },
   `Delete the results of ${picked.size} set${picked.size === 1 ? '' : 's'}? The sets and their pictures stay. The worker predicts sets that are not older than its age limit again.`, $('delSel'));
+$('delShown').onclick = () => {
+  if (!totals || !totals.matching || !filterText()) return;
+  const match = { filter: flt, cls: $('clsSel').value || null, date: $('dateSel').value || null, view: $('camSel').value || null };
+  if (corrected !== null) match.corrected = corrected;
+  deleteResults({ match, expect: totals.matching },
+    `Delete the results of the ${totals.matching} set${totals.matching === 1 ? '' : 's'} of this list (${filterText()}${corrected ? ', corrected verdicts' : ''})? `
+    + 'All of them, also the ones not loaded yet. The sets and their pictures stay. The worker predicts sets that are not older than its age limit again.',
+    $('delShown'));
+};
 $('delAll').onclick = () => deleteResults({ all: true },
   `Delete the results of ALL ${totals ? totals.all : ''} sets? The sets and their pictures stay. The worker predicts the recent ones again (ON_PREDICT_MAX_AGE_HOURS, 24 hours at first); older sets stay without a result until you predict their period again (Predict a period).`, $('delAll'));
 $('detail').onclick = (e) => {
