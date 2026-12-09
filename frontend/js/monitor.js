@@ -136,14 +136,15 @@ function boxes(dets) {
   }).join('');
 }
 
-// the bonding gap lines of a side camera (as on the Predict page), only where it is a defect
+// the bonding gap of a side camera that is a defect: only the parts over the limit, each with its end of the spray (red)
+// and midsole ledge (green), not the whole lines (as on the Predict page)
 function gapSvg(g) {
-  if (!g || !g.defect || !g.upper || !g.midsole) return '';
+  if (!g || !g.defect || !(g.over || []).length) return '';
   const pts = (a) => a.map(([x, y]) => `${x},${y}`).join(' ');
-  const over = (g.over || []).map((run) => `<polygon class="gap-over" points="${pts(run.map(([x, yr]) => [x, yr])
-    .concat(run.slice().reverse().map(([x, , yg]) => [x, yg])))}"/>`).join('');
-  return `<svg class="gap-lines" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">${over}` +
-    `<polyline class="gap-upper" points="${pts(g.upper)}"/><polyline class="gap-mid" points="${pts(g.midsole)}"/></svg>`;
+  return '<svg class="gap-lines" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">' + g.over.map((run) =>
+    `<polygon class="gap-over" points="${pts(run.map(([x, yr]) => [x, yr]).concat(run.slice().reverse().map(([x, , yg]) => [x, yg])))}"/>` +
+    `<polyline class="gap-upper" points="${pts(run.map(([x, yr]) => [x, yr]))}"/>` +
+    `<polyline class="gap-mid" points="${pts(run.map(([x, , yg]) => [x, yg]))}"/>`).join('') + '</svg>';
 }
 
 async function showSet(id, flash) {

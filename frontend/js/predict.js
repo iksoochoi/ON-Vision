@@ -425,17 +425,21 @@ function boxes(dets, ctx) {
   }).join('');
 }
 
-// The bonding gap of one side camera (result.gap.views[camera], backend/predict/bonding_gap.py) drawn over its picture as
-// in the QC viewer: the end of the spray (red), the midsole ledge (green), the parts over the limit (red, see-through),
-// the largest gap (yellow). Fractions of the picture, like the boxes: the same on the thumb, the cut out and the lightbox.
+// The bonding gap of one side camera (result.gap.views[camera], backend/predict/bonding_gap.py) drawn over its picture:
+// only the parts over the limit (g.over), each with its end of the spray (red) and midsole ledge (green) and filled red
+// when the camera is a BONDING GAP, orange when it is not (over the limit along less than over_min_mm: suspect), and
+// the largest gap (yellow) - it lies in one of them. A camera with no part over the limit draws nothing (the whole
+// lines: QC viewer). Fractions of the picture, like the boxes: the same on the thumb, the cut out and the lightbox.
 function gapSvg(g) {
-  if (!g || !g.upper || !g.midsole) return '';
+  if (!g || !g.upper || !g.midsole || !(g.over || []).length) return '';
   const pts = (a) => a.map(([x, y]) => `${x},${y}`).join(' ');
-  const over = (g.over || []).map((run) => `<polygon class="gap-over" points="${pts(run.map(([x, yr]) => [x, yr])
-    .concat(run.slice().reverse().map(([x, , yg]) => [x, yg])))}"/>`).join('');
+  const cls = g.defect ? 'gap-over' : 'gap-over suspect';
+  const over = g.over.map((run) => `<polygon class="${cls}" points="${pts(run.map(([x, yr]) => [x, yr])
+    .concat(run.slice().reverse().map(([x, , yg]) => [x, yg])))}"/>` +
+    `<polyline class="gap-upper" points="${pts(run.map(([x, yr]) => [x, yr]))}"/>` +
+    `<polyline class="gap-mid" points="${pts(run.map(([x, , yg]) => [x, yg]))}"/>`).join('');
   const m = g.max_line;
   return `<svg class="gap-lines" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">${over}` +
-    `<polyline class="gap-upper" points="${pts(g.upper)}"/><polyline class="gap-mid" points="${pts(g.midsole)}"/>` +
     (m ? `<line class="gap-max" x1="${m[0][0]}" y1="${m[0][1]}" x2="${m[1][0]}" y2="${m[1][1]}"/>` : '') + '</svg>';
 }
 
@@ -465,6 +469,7 @@ function gapCard(gap) {
     '<th class="num" title="Length of the side traced">Traced</th><th title="The ruler: the QR label on the shoe (13 mm) or the cam plate on the last">Scale</th><th>Note</th></tr></thead>' +
     `<tbody>${rows}</tbody></table><div class="hint">The white band between the end of the spray (red line) and the midsole ledge (green line), measured as in the QC viewer. ` +
     `A camera is a BONDING GAP when the gap is over ${gap.limit_mm} mm along at least ${gap.over_min_mm} mm of the shoe (red parts in the picture; ON_PREDICT_GAP_LIMIT_MM, ON_PREDICT_GAP_OVER_MM), ` +
+    `orange parts: over ${gap.limit_mm} mm but along less than that (suspect). Only these parts are drawn, with the largest gap (yellow); the whole lines are in the QC viewer. ` +
     `the set when either camera is. The toe and the heel turn away from the camera: values there are less exact. ` +
     `${gap.calib ? `Cam plate calibration: ${esc(gap.calib[0])} ${esc((gap.calib[1] || '').replace('T', ' '))}. ` : ''}${gap.ms} ms.</div></div>`;
 }

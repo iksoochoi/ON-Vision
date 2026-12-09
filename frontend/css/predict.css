@@ -79,6 +79,7 @@
 .gap-lines .gap-mid { stroke: #3ddc84; }
 .gap-lines .gap-max { stroke: #ffd60a; stroke-width: 3; }
 .gap-lines .gap-over { fill: rgba(255, 60, 60, 0.45); stroke: none; }
+.gap-lines .gap-over.suspect { fill: rgba(255, 159, 28, 0.45); }
 .gap-bad { color: #ff6b6b; font-weight: 600; }
 
 /* the cam plate calibration (bonding gap ruler) */

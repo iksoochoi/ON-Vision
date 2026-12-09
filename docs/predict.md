@@ -41,7 +41,7 @@ ON_PREDICT_MODEL=overspray # overspray | overspray_12-09_adjust_front | poc | pa
 - 측정: left·right 카메라의 **원본 사진**(배경 제거 전). 자는 신발 갑피의 QR 라벨(13 mm)이 그 카메라에 보이면 QR, 아니면 신발 틀 위 캠플레이트 크기(`backend/models/bonding_gap/`의 템플릿과 보정값 `plate_calib.json`). QR 옆(또는 신발 박스 안)에서 두 선을 찾아 신발 옆면 전체를 따라갑니다.
 - 판정(카메라별): 간격이 `ON_PREDICT_GAP_LIMIT_MM`(5 mm)를 넘는 구간이 신발 길이 방향으로 `ON_PREDICT_GAP_OVER_MM`(30 mm) 이상이면 **BONDING GAP**. 세트는 left·right 중 하나라도 그러면 불량입니다. 기준서는 4 mm이지만, 4 mm로 하면 정상 신발도 불량이 많이 나와서(QC 시트 OK 42세트 중 7개) QC viewer와 같은 5 mm / 30 mm를 기본으로 했습니다(2026-11-19, 631세트 분석).
 - 화면:
-  - left·right 사진에 스프레이 끝(빨강), 미드솔 턱(초록), 기준 초과 구간(빨간 반투명), 최대 위치(노랑) 선이 그려집니다. 카메라 칸 제목에 `gap 6.8 mm, over 199 mm`.
+  - left·right 사진에는 **기준 초과 구간만** 그려집니다(2026-12-09부터, 전체 선은 QC viewer). 그 구간의 스프레이 끝(빨강)·미드솔 턱(초록)과 반투명 채움(불량인 면은 빨강, 기준은 넘었지만 길이가 모자란 면은 주황 = 의심), 최대 위치(노랑). 기준 초과 구간이 없는 면은 아무것도 그리지 않습니다. Monitor는 불량인 면만 빨강으로 그립니다. 카메라 칸 제목에 `gap 6.8 mm, over 199 mm`.
   - 세트 화면의 **Bonding gap** 표: 카메라별 판정, 측정 상태(`ok` / `unsure` 경계를 찾은 길이가 짧음 / `fail`·`none` 못 잼, 이유), 최대·중앙값, 기준 초과 길이, 따라간 길이, 자(QR / cam plate).
   - 목록에서는 클래스 `Bonding_gap`(세트당 1개)으로 보이고 클래스 필터로 거를 수 있습니다. 보정(corrections)은 모델 박스에만 적용되고 gap에는 적용되지 않습니다.
   - Save: 저장 사진에 같은 선이 그려지고, `result.json`에 `bonding_gap`(세트)과 카메라별 `views.<카메라>.bonding_gap`이 들어갑니다.
