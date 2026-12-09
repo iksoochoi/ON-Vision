@@ -1,0 +1,21 @@
+{
+ "source": "train/defect_detection/runs/overspray_s_1280_b4_20261208, best.pt (epoch 122), final validation of the run, val split (109 pictures: 30 defect, 79 OK)",
+ "overall": {
+  "images": 109,
+  "instances": 33,
+  "precision": 0.571,
+  "recall": 0.455,
+  "map50": 0.482,
+  "map50_95": 0.214
+ },
+ "classes": {
+  "Overspray": {
+   "images": 30,
+   "instances": 33,
+   "precision": 0.571,
+   "recall": 0.455,
+   "map50": 0.482,
+   "map50_95": 0.214
+  }
+ }
+}

@@ -1,0 +1,20 @@
+Run: overspray_s_1280_b4_20261208 (2026-12-08, train/defect_detection/train_overspray.py --batch 4)
+Folder name: overspray_12-09_adjust_front (ON_PREDICT_MODEL=overspray_12-09_adjust_front); not the default model.
+
+Model: YOLO11s, 1 class (0: Overspray), imgsz 1280, 150 epochs from yolo11s.pt, lr0 0.001, batch 4, best.pt = epoch 122
+Data: train/defect_detection/data/overspray_yolo_2026-12-08_cut (background removed as the Predict worker does)
+  = overspray_yolo_2026-12-01b_cut minus 90 front defect pictures taken out in the QC Viewer (Training data tab,
+    exclude.csv): their boxes sat on the toe rim of the front, where the 12-01 model put boxes on OK shoes too
+  train 431 pictures (defect 150 / OK 281, 156 boxes), val 109 pictures (defect 30 / OK 79, 33 boxes)
+  front defect left: train 14 / val 8; views front/left/right/back only (no top)
+
+val (box, best.pt): mAP50=0.482  mAP50-95=0.214  P=0.571  R=0.455
+
+Same 12-08 val, per picture (defect pictures found / OK pictures with a box), against the 12-01 model:
+  conf    model   all            front
+  0.25    12-01   26/30 12/79    8/8  7/20
+  0.25    12-08   15/30  0/79    5/8  0/20
+  0.40    12-01   12/30  7/79    4/8  5/20
+  0.40    12-08    6/30  0/79    1/8  0/20
+No box on any OK picture any more (the toe rim false alarms are gone), but the scores are lower: at ON_PREDICT_CONF 0.4
+few defects are found. Try it with ON_PREDICT_CONF 0.25 (or lower) and watch the missed defects.
