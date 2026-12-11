@@ -6,13 +6,13 @@
 | 값 | 모델 | 내용 |
 |---|---|---|
 | `overspray` (기본) | `backend/models/defect_detection/overspray/best.pt` | YOLO11s, 클래스 `Overspray` 1개. 이 현장 신발 사진(배경 제거)으로 2026-11-20 학습. 검증: 불량 신발 14켤레 중 10켤레 찾음, 정상 12켤레 중 2켤레 오검출(점수 0.25) |
-| `overspray_12-09_adjust_front` | `backend/models/defect_detection/overspray_12-09_adjust_front/best.pt` | YOLO11s, `Overspray` 1개. 2026-12-08 학습(`overspray_s_1280_b4_20261208`): front 앞코 테두리 박스 90장을 검수로 뺀 데이터. 같은 val에서 정상 사진 오검출 0/79(이전 12/79, conf 0.25), 대신 불량 사진 검출 15/30(이전 26/30). 점수가 낮아 `ON_PREDICT_CONF` 0.25 이하로 시험 |
+| `overspray_v2` | `backend/models/defect_detection/overspray_v2/best.pt` | YOLO11s, `Overspray` 1개. 2026-12-10 Mac Studio 학습(`overspray_11s_1280_20261210_mac_v2`, 12-09 데이터, 150 epoch). 12-09 val(불량 34 / 정상 91장)에서 conf 0.2: 불량 사진 25/34 검출, 정상 사진 오검출 3/91(12-08 모델보다 같은 오검출에서 3~4장 더 찾음). 점수가 낮아 `ON_PREDICT_CONF` 0.2로 시험 |
 | `poc` | `backend/models/defect_detection/poc/best.pt` | YOLO11l, 분사/인쇄 불량 12클래스. 다른 제품의 PoC 데이터로 학습(mAP50 0.31) |
 | 경로 | `.pt` 파일 또는 `best.pt`가 있는 폴더 | 프로젝트 폴더 기준 상대 경로 또는 절대 경로 |
 
 ```bash
 # Mac의 .env
-ON_PREDICT_MODEL=overspray # overspray | overspray_12-09_adjust_front | poc | path
+ON_PREDICT_MODEL=overspray # overspray | overspray_v2 | poc | path
 ./bin/install_launchd.sh predict-restart      # 워커가 새 모델을 읽음 (앱은 재시작 필요 없음)
 ```
 - 모델 폴더마다 `best.pt`, `class_metrics.json`(화면의 Class mAP50), `summary.txt`(학습 정보)가 있습니다. 결과 JSON의 `model`은 `overspray/best.pt`처럼 폴더 이름까지 적힙니다(이전 결과는 `best.pt`).

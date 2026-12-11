@@ -1,0 +1,20 @@
+Run: overspray_11s_1280_20261210_mac_v2 (2026-12-10, Mac Studio M5 Max, MPS, train/defect_detection_mac/train_overspray.py --batch 4)
+Folder name: overspray_v2 (ON_PREDICT_MODEL=overspray_v2); not the default model.
+
+Model: YOLO11s, 1 class (0: Overspray), imgsz 1280, 150 epochs from yolo11s.pt, lr0 0.001, batch 4, patience 0
+       (no early stop), best.pt = epoch 111. Trained with Python 3.9.6 / torch 2.8.0 / ultralytics 8.4.183.
+Data: train/defect_detection/data/overspray_yolo_2026-12-09_cut (background removed as the Predict worker does)
+  train 495 pictures (defect 170 / OK 325, 176 boxes), val 125 pictures (defect 34 / OK 91, 38 boxes)
+  products ON1WH / ON1BL / ON1GR; views front/left/right/back only (no top)
+
+val (box, best.pt, run again on the PC): mAP50=0.562  mAP50-95=0.243  P=0.568  R=0.588
+
+Same 12-09 val, per picture (defect pictures found / OK pictures with a box); no val picture is in any model's train set:
+  conf    v2             12-08 (adjust_front)   12-01
+  0.10    29/34  9/91    25/34  9/91            -
+  0.15    26/34  4/91    23/34  4/91            33/34 25/91
+  0.20    25/34  3/91    -                      -
+  0.25    19/34  3/91    17/34  0/91            30/34 15/91
+  0.40     8/34  0/91    -                      -
+More defects found than 12-08 for the same false alarms. Scores are low: use ON_PREDICT_CONF 0.2
+(0.4 finds few defects). Inference about 21 ms per picture on the PC (RTX 4060).
