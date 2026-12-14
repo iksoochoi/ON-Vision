@@ -1,0 +1,21 @@
+Bonding gap band model (backend/predict/gap_seg.py, ON_PREDICT_GAP_METHOD=model, the default since 2026-12-14)
+Run: gap_seg_s_1600_20261211_mac (2026-12-11, Mac Studio M5 Max, MPS, train/bonding_gap_seg/02_train.py, about 10 h)
+
+Model: YOLO11s-seg, 1 class (0: gap_band = the white band between the end of the spray on the upper and the midsole
+       ledge), imgsz 1600, 80 epochs from yolo11s-seg.pt, batch 2, AdamW lr0 0.001, no early stop; best.pt = last epoch.
+Data: train/bonding_gap_seg/data/dataset (01_make_dataset.py): the left / right pictures of captures/qc_1105-1109 ..
+      qc_1130-1205, the shoe box cropped and scaled to 1600 px; the labels are the lines of bonding_gap.py (ALGO 15)
+      where it was sure (ok, found >= 90 %, no Over_spray, not a gap defect): train 1,828 / val 368 sides.
+val (mask): mAP50 0.995, mAP50-95 0.646 (= how well it follows the algorithm's lines, not a person's check).
+
+In the app only the two lines come from the model (its band's top and bottom edge, each moved ~1 crop px inwards:
+SHIFT_UP / SHIFT_MID); the ruler (QR / cam plate) and the measurement (bonding_gap.measure_lines) are the algorithm's.
+Check (this PC, RTX 4060, 1,847 QC sets x 2 sides, 2026-12-14), against the algorithm alone:
+  QC Bonding_gap sets 74: model 51, algorithm 51 (both 50)
+  QC OK sets 145:        model 2,  algorithm 2  (the same 2)
+  other sets 1,628:      model 28, algorithm 29 (both 22)
+  sides that differ: 18 of 3,694, all but 2 at the 30 mm length line (5-6 mm wide, over 23-41 mm)
+  max_mm model - algorithm (both ok): median -0.12 mm
+  no band found (measured by the algorithm): 69 sides
+  time a set (both sides): median 1.13 s (the algorithm as the worker runs it: 2.36 s); most of it is the cam plate
+  ruler (~0.7 s a side, CPU), the model ~0.13 s a side.

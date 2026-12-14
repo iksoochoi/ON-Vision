@@ -512,12 +512,24 @@ def measure_full(gray, view, pts_norm, box=None, limit=LIMIT_MM, local=None, tra
     if local.get("status") not in ("ok", "unsure") or "_seed" not in local:
         local.pop("_seed", None)
         return local
-    side, mmpx = local["qr_px"], local["mm_per_px"]
-    H, W = gray.shape
+    side = local["qr_px"]
     xs0, yr0, yg0 = local.pop("_seed")
     tr = trace if trace is not None else _trace(gray, side, (xs0, yr0, yg0), box, 1 if view == "right" else -1)
     x = np.array([p[0] for p in tr]); r = np.array([p[1] for p in tr]); g = np.array([p[2] for p in tr])
     found = np.array([p[3] for p in tr])
+    return measure_lines(gray, view, local, x, r, g, found, limit)
+
+
+def measure_lines(gray, view, local, x, r, g, found, limit=LIMIT_MM):
+    """The second half of measure_full: the two edges found along the side (x, r = upper, g = midsole, picture px,
+    one point every side/30 px; found: the column has both edges) -> the measurement (the midsole fitted, slid points
+    and the bent ends left out, the gap, its largest place, the length over the limit, the verdict). local: the result
+    so far ({"view", "size", "qr_px" = the QR side in px (the virtual one with the cam plate), "mm_per_px", ...}),
+    kept in the result. Also used with the lines of the band model (gap_seg.py, 2026-12-14): the same measurement."""
+    side, mmpx = local["qr_px"], local["mm_per_px"]
+    H, W = gray.shape
+    x, r, g, found = np.asarray(x, float), np.asarray(r, float), np.asarray(g, float), np.asarray(found, bool)
+    found0 = found
     # the midsole edge is a smooth moulded line: a robust local fit (points off it are misreadings, such as a
     # shadow at the toe); the upper edge only loses single spikes (running median over ~2 mm): a gap shows there
     colw = max(2, int(side / 30))
@@ -588,8 +600,7 @@ def measure_full(gray, view, pts_norm, box=None, limit=LIMIT_MM, local=None, tra
     if out["found_pct"] < 60:
         out.update(status="unsure", why=f"edges found in {out['found_pct']:.0f}% of the measured length")
     if PROFILE:   # for tuning (not in normal results): the lines and flags of every column
-        out["_prof"] = {"x": x.tolist(), "rs": rs.tolist(), "gs": gs.tolist(), "found": (np.array([p[3] for p in tr])
-                        & g_ok & ~slid).tolist(), "slid": slid.tolist(), "ends": ends.tolist(), "trim": trim, "colw": colw, "mmpx": mmpx, "gap": gap.tolist()}
+        out["_prof"] = {"x": x.tolist(), "rs": rs.tolist(), "gs": gs.tolist(), "found": (found0 & g_ok & ~slid).tolist(), "slid": slid.tolist(), "ends": ends.tolist(), "trim": trim, "colw": colw, "mmpx": mmpx, "gap": gap.tolist()}
     out["over_min_mm"] = OVER_MIN_MM
     out["defect"] = out["status"] == "ok" and out["over_mm"] >= OVER_MIN_MM   # unsure: not a defect (ALGO 14)
     return out

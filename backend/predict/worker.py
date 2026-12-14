@@ -10,7 +10,8 @@ set is complete, predicts its pictures (one per camera) and writes captures/.pre
 through two models: the shoe segmentation (backend/models/shoe_segmentation) cuts the shoe out and the background is replaced
 by flat grey, then the defect model looks at that picture (ON_PREDICT_SEG=0: at the picture as it was saved). After the
 model the bonding gap is measured on the left and right pictures as they were saved (bonding_gap.py, the QC viewer's
-measurement; ON_PREDICT_GAP=0: not): the set is a defect when the model or the gap says so. The camera app never
+measurement; the two lines found by the band model gap_seg.py on the GPU, ON_PREDICT_GAP_METHOD=algo: by the edge
+following of bonding_gap.py; ON_PREDICT_GAP=0: not measured): the set is a defect when the model or the gap says so. The camera app never
 waits for it and never imports it: a slow or crashed worker cannot disturb the data collection. It runs at a low
 priority, with few CPU threads (the GPU does the work on a Mac), and a backlog is never worked off at the cost of the
 new sets: only the newest ON_PREDICT_MAX_BACKLOG waiting sets within ON_PREDICT_MAX_AGE_HOURS are considered.
@@ -160,19 +161,32 @@ def _clean(v):
     return v
 
 
+GAP_MODEL = None   # (model, device) of the band model (gap_seg.py) when ON_PREDICT_GAP_METHOD=model, loaded in main()
+GAP_MODEL_NAME = f"{C.PREDICT_GAP_MODEL.parent.name}/{C.PREDICT_GAP_MODEL.name}"
+
+
 def measure_gap(meta):
-    """The bonding gap of both sides (left, right cameras) of a set: {"algo", "limit_mm", "over_min_mm", "ms", "defect",
-    "views": {camera: bonding_gap result}}; "error" when the measurement itself broke."""
+    """The bonding gap of both sides (left, right cameras) of a set: {"algo", "method", "limit_mm", "over_min_mm", "ms",
+    "defect", "views": {camera: bonding_gap result}}; "error" when the measurement itself broke. method: "model" (the
+    lines found by the band model, gap_seg.py; a side without a band by the algorithm) or "algo"."""
     from backend.predict import bonding_gap
     bonding_gap.OVER_MIN_MM = C.PREDICT_GAP_OVER_MM
     sid, primary = meta["id"], primary_role(meta)
     pics = {v: image_path(sid, v, primary=v == primary) for v in bonding_gap.SIDES}
     started = time.perf_counter()
-    out = {"algo": bonding_gap.ALGO, "limit_mm": C.PREDICT_GAP_LIMIT_MM, "over_min_mm": C.PREDICT_GAP_OVER_MM,
+    out = {"algo": bonding_gap.ALGO, "method": "model" if GAP_MODEL else "algo",
+           "limit_mm": C.PREDICT_GAP_LIMIT_MM, "over_min_mm": C.PREDICT_GAP_OVER_MM,
            "calib": list(gap_calib.in_use())}   # the cam plate calibration that measured it: ("site" | "default", version)
+    if GAP_MODEL:
+        out["gap_model"] = GAP_MODEL_NAME
     try:
-        sides = _clean(bonding_gap.measure_both(C.SETS_DIR / f"{sid}.json", C.PREDICT_GAP_LIMIT_MM, pics=pics,
-                                                procs=C.PREDICT_GAP_PROCS))
+        if GAP_MODEL:
+            from backend.predict import gap_seg
+            sides = _clean(gap_seg.measure_both(C.SETS_DIR / f"{sid}.json", meta, *GAP_MODEL, C.PREDICT_GAP_LIMIT_MM,
+                                                pics=pics))
+        else:
+            sides = _clean(bonding_gap.measure_both(C.SETS_DIR / f"{sid}.json", C.PREDICT_GAP_LIMIT_MM, pics=pics,
+                                                    procs=C.PREDICT_GAP_PROCS))
     except Exception as e:   # the model's result stays: only the gap is missing
         log(f"{sid} bonding gap failed: {type(e).__name__}: {e}\n{traceback.format_exc()}")
         out.update(ms=round((time.perf_counter() - started) * 1000), defect=None, error=f"{type(e).__name__}: {e}")
@@ -289,7 +303,19 @@ def main():
             seg = (seg_model, seg_device, segment)
     log("background removal: " + (f"ON, {SEG_NAME} on {seg[1]}, imgsz {C.PREDICT_SEG_IMGSZ}, conf {C.PREDICT_SEG_CONF}, "
                                  f"grow {C.PREDICT_SEG_GROW}" if seg else "off"))
-    log("bonding gap: " + (f"ON, a defect over {C.PREDICT_GAP_LIMIT_MM:g} mm along {C.PREDICT_GAP_OVER_MM:g} mm" if C.PREDICT_GAP else "off"))
+    global GAP_MODEL
+    if C.PREDICT_GAP and C.PREDICT_GAP_METHOD == "model":
+        if not C.PREDICT_GAP_MODEL.exists():
+            log(f"WARNING: bonding gap model not found ({C.PREDICT_GAP_MODEL}): the lines are found by the algorithm")
+        else:
+            try:
+                from backend.predict import gap_seg
+                GAP_MODEL = gap_seg.load(C.PREDICT_GAP_MODEL, C.PREDICT_DEVICE)
+            except Exception as e:   # the algorithm still measures
+                log(f"WARNING: bonding gap model not loaded ({type(e).__name__}: {e}): the lines are found by the algorithm")
+    log("bonding gap: " + (f"ON, a defect over {C.PREDICT_GAP_LIMIT_MM:g} mm along {C.PREDICT_GAP_OVER_MM:g} mm, lines by "
+                           + (f"the band model {GAP_MODEL_NAME} on {GAP_MODEL[1]}" if GAP_MODEL else "the algorithm")
+                           if C.PREDICT_GAP else "off"))
     log(f"started: model {C.PREDICT_MODEL_NAME}, device {device}, imgsz {C.PREDICT_IMGSZ}, conf {C.PREDICT_CONF}, "
         f"threads {C.PREDICT_THREADS}, ok classes {C.PREDICT_OK_CLASSES}")
 

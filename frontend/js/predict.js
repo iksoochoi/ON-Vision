@@ -461,13 +461,14 @@ function gapCard(gap) {
     `<td class="num">${mm(g.max_mm)}</td><td class="num">${mm(g.median_mm)}</td><td class="num">${g.over_mm == null ? '-' : `${Math.round(g.over_mm)} mm`}</td>` +
     `<td class="num">${g.span_mm == null ? '-' : `${Math.round(g.span_mm)} mm`}</td>` +
     `<td>${esc(g.scale === 'qr' ? 'QR' : (g.scale === 'plate' ? 'cam plate' : '-'))}</td>` +
-    `<td>${esc([g.why, g.check].filter(Boolean).join(' · '))}</td></tr>`).join('');
+    `<td>${esc([g.method === 'algo (no band)' ? 'lines by the algorithm (no band found)' : '', g.why, g.check].filter(Boolean).join(' · '))}</td></tr>`).join('');
   return `<div class="card"><h3>Bonding gap</h3><table class="qr-table"><thead><tr><th>Camera</th><th>Verdict</th>` +
     '<th title="ok; unsure = few columns found an edge or the edges are not parallel; fail / none = not measured (why)">Measured</th>' +
     '<th class="num" title="The largest gap (a running median over 4 mm of length)">Max</th><th class="num">Median</th>' +
     `<th class="num" title="Length of the shoe where the gap is over ${gap.limit_mm} mm">Over ${gap.limit_mm} mm</th>` +
     '<th class="num" title="Length of the side traced">Traced</th><th title="The ruler: the QR label on the shoe (13 mm) or the cam plate on the last">Scale</th><th>Note</th></tr></thead>' +
     `<tbody>${rows}</tbody></table><div class="hint">The white band between the end of the spray (red line) and the midsole ledge (green line), measured as in the QC viewer. ` +
+    (gap.method === 'model' ? `The two lines found by the band model (${esc(gap.gap_model || 'bonding_gap_seg')}, ON_PREDICT_GAP_METHOD); a camera where it found no band by the algorithm (Note). ` : '') +
     `A camera is a BONDING GAP when the gap is over ${gap.limit_mm} mm along at least ${gap.over_min_mm} mm of the shoe (red parts in the picture; ON_PREDICT_GAP_LIMIT_MM, ON_PREDICT_GAP_OVER_MM), ` +
     `orange parts: over ${gap.limit_mm} mm but along less than that (suspect). Only these parts are drawn, with the largest gap (yellow); the whole lines are in the QC viewer. ` +
     `the set when either camera is. The toe and the heel turn away from the camera: values there are less exact. ` +

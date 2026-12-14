@@ -401,6 +401,11 @@ PREDICT_GAP_OVER_MM = max(1.0, min(500.0, _env("ON_PREDICT_GAP_OVER_MM", 30.0, f
 # the two sides measured in two worker processes kept by the predict worker (2026-11-30: ~2x the speed of threads);
 # 0: in two threads as before
 PREDICT_GAP_PROCS = _env("ON_PREDICT_GAP_PROCS", 1, int) != 0
+# How the two lines are found (2026-12-14): model = the band model (backend/predict/gap_seg.py, YOLO-seg on the GPU, ~50 ms
+# a side instead of ~0.9 s; the same ruler and measurement, a side without a band by the algorithm) | algo = the edge
+# following of bonding_gap.py only. The model file missing: algo.
+PREDICT_GAP_METHOD = "algo" if _env("ON_PREDICT_GAP_METHOD", "model").strip().lower() == "algo" else "model"
+PREDICT_GAP_MODEL = _path("ON_PREDICT_GAP_MODEL", "backend/models/bonding_gap_seg/best.pt")
 # Detections of these classes mean "fine", not "defect" (the model has a class for a good print)
 # What the Predict page shows next to a detection (computed when a set is opened, nothing is predicted again):
 # a box counts as ON the shoe when this part of it lies inside the shoe region of its picture ...

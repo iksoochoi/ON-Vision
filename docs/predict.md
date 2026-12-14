@@ -39,13 +39,17 @@ ON_PREDICT_MODEL=overspray # overspray | overspray_v2 | poc | path
 - 정의: 스프레이가 칠해진 끝과 미드솔 턱(ledge) 사이에 접착되지 않은 흰 띠의 폭. QC 기준서 "Sidewall Bonding Margin"(최대 4 mm)과 같은 것이고, QC viewer에서 만든 측정을 **그대로** 씁니다(`backend/predict/bonding_gap.py`, 2026-11-24에 `train/qc_sheet`에서 옮김. 측정 내용은 바꾸지 않았고, 같은 세트에서 QC viewer와 값이 같은 것을 확인함).
 - 순서: 불량 모델 **다음**에 잽니다. 두 검사는 서로의 결과를 쓰지 않지만, 모델 결과가 먼저 저장되므로 gap 측정이 느리거나 실패해도 Overspray 판정은 남습니다.
 - 측정: left·right 카메라의 **원본 사진**(배경 제거 전). 자는 신발 갑피의 QR 라벨(13 mm)이 그 카메라에 보이면 QR, 아니면 신발 틀 위 캠플레이트 크기(`backend/models/bonding_gap/`의 템플릿과 보정값 `plate_calib.json`). QR 옆(또는 신발 박스 안)에서 두 선을 찾아 신발 옆면 전체를 따라갑니다.
+- 선 찾기(2026-12-14부터 기본 `ON_PREDICT_GAP_METHOD=model`): 두 선(스프레이 끝, 미드솔 턱)은 **band 모델**(`backend/models/bonding_gap_seg/best.pt`, YOLO11s-seg, `backend/predict/gap_seg.py`)이 GPU에서 찾습니다. 자(QR/캠플레이트)와 측정(양 끝 휜 곳 제외, 미드솔 다듬기, 간격, 초과 길이, 판정)은 위 알고리즘 그대로(`bonding_gap.measure_lines`)입니다. 모델이 띠를 못 찾은 면은 알고리즘이 예전처럼 잽니다(표의 Note에 표시). `ON_PREDICT_GAP_METHOD=algo`면 예전 방식만 씁니다. 모델 파일이 없거나 읽지 못하면 자동으로 algo(워커 로그에 WARNING).
+  - 확인(이 PC, QC 1,847세트 × 양쪽, 알고리즘만과 비교): QC Bonding_gap 74세트 모델 51 / 알고리즘 51, QC OK 145세트 둘 다 2(같은 세트), 그 밖 1,628세트 28 / 29. 판정이 다른 면 3,694면 중 18면(2면 빼고 30 mm 길이 기준선 근처: 5~6 mm 폭, 초과 23~41 mm). 최대값 차이 중앙값 −0.12 mm.
+  - 속도(이 PC RTX 4060): 세트당 중앙값 1.13 s(알고리즘 2.36 s). 대부분은 캠플레이트 자 찾기(CPU, 한 면 약 0.7 s)이고 모델은 한 면 약 0.13 s. Mac(MPS)에서는 처음 몇 세트의 워커 로그 `gap ... (ms)`로 확인하세요.
+  - 모델 학습: `train/bonding_gap_seg/`(01 데이터, 02 학습, 03 평가, 04 QC viewer용). 라벨이 알고리즘의 선이라, 모델이 알고리즘보다 정확하다는 근거는 아직 없습니다(같은 수준, 더 빠름).
 - 판정(카메라별): 간격이 `ON_PREDICT_GAP_LIMIT_MM`(5 mm)를 넘는 구간이 신발 길이 방향으로 `ON_PREDICT_GAP_OVER_MM`(30 mm) 이상이면 **BONDING GAP**. 세트는 left·right 중 하나라도 그러면 불량입니다. 기준서는 4 mm이지만, 4 mm로 하면 정상 신발도 불량이 많이 나와서(QC 시트 OK 42세트 중 7개) QC viewer와 같은 5 mm / 30 mm를 기본으로 했습니다(2026-11-19, 631세트 분석).
 - 화면:
   - left·right 사진에는 **기준 초과 구간만** 그려집니다(2026-12-09부터, 전체 선은 QC viewer). 그 구간의 스프레이 끝(빨강)·미드솔 턱(초록)과 반투명 채움(불량인 면은 빨강, 기준은 넘었지만 길이가 모자란 면은 주황 = 의심), 최대 위치(노랑). 기준 초과 구간이 없는 면은 아무것도 그리지 않습니다. Monitor는 불량인 면만 빨강으로 그립니다. 카메라 칸 제목에 `gap 6.8 mm, over 199 mm`.
   - 세트 화면의 **Bonding gap** 표: 카메라별 판정, 측정 상태(`ok` / `unsure` 경계를 찾은 길이가 짧음 / `fail`·`none` 못 잼, 이유), 최대·중앙값, 기준 초과 길이, 따라간 길이, 자(QR / cam plate).
   - 목록에서는 클래스 `Bonding_gap`(세트당 1개)으로 보이고 클래스 필터로 거를 수 있습니다. 보정(corrections)은 모델 박스에만 적용되고 gap에는 적용되지 않습니다.
   - Save: 저장 사진에도 화면과 같이 기준 초과 구간만 그려지고(빨강/주황, 최대 위치와 값 라벨; 초과 구간이 없는 면은 없음), `result.json`에 `bonding_gap`(세트)과 카메라별 `views.<카메라>.bonding_gap`이 들어갑니다.
-- 결과 JSON: `gap` = `{"algo", "limit_mm", "over_min_mm", "ms", "defect", "views": {"left", "right"}}`, 모델만의 판정은 `model_defect`. 이 기능 전에 만든 결과에는 `gap`이 없습니다. gap까지 보려면 **Predict a period**에서 again을 켜고 다시 예측하세요.
+- 결과 JSON: `gap` = `{"algo", "method" ("model" | "algo"), "gap_model", "limit_mm", "over_min_mm", "ms", "defect", "views": {"left", "right"}}`(카메라별 `method`: `model` / `algo (no band)`, `band_score`), 모델만의 판정은 `model_defect`. 이 기능 전에 만든 결과에는 `gap`이 없습니다. gap까지 보려면 **Predict a period**에서 again을 켜고 다시 예측하세요.
 - 속도: 세트(양쪽)당 약 1~2.5초 추가(이 PC 측정; CPU 사용, OpenCV 스레드는 `ON_PREDICT_THREADS`로 제한). 신발 간격 약 10초 안에 들어갑니다.
 - 주의:
   - 캠플레이트 보정값은 **지금 카메라 위치** 기준입니다. 현장에서 left/right 카메라를 옮기면 아래 "캠플레이트 보정"으로 다시 보정하세요.
@@ -206,7 +210,9 @@ Predict 화면에서 **불량 탐지 결과만** 지웁니다. 세트와 사진�
 | `ON_PREDICT_GAP` | `1` | 모델 다음에 bonding gap 측정 (0 = 안 함) |
 | `ON_PREDICT_GAP_LIMIT_MM` | `5` | 이 간격(mm)을 넘으면 기준 초과 |
 | `ON_PREDICT_GAP_OVER_MM` | `30` | 기준 초과가 신발 길이 방향으로 이만큼(mm) 이상이면 BONDING GAP |
-| `ON_PREDICT_GAP_PROCS` | `1` | 좌우를 워커 프로세스 2개에서 동시에 측정 (0 = 예전처럼 스레드 2개) |
+| `ON_PREDICT_GAP_PROCS` | `1` | (algo일 때) 좌우를 워커 프로세스 2개에서 동시에 측정 (0 = 예전처럼 스레드 2개) |
+| `ON_PREDICT_GAP_METHOD` | `model` | 두 선을 band 모델로 찾음(GPU) / `algo` = 예전 알고리즘만 |
+| `ON_PREDICT_GAP_MODEL` | `backend/models/bonding_gap_seg/best.pt` | band 모델 파일 |
 | `ON_PREDICT_THREADS` | `2` | torch CPU 스레드 수 |
 | `ON_PREDICT_MAX_AGE_HOURS` | `24` | 이보다 오래된 세트는 안 함(0 = 제한 없음) |
 | `ON_PREDICT_MAX_BACKLOG` | `100` | 밀리면 최신 이 개수만, 오래된 것은 건너뜀 |
