@@ -1,0 +1,21 @@
+{
+ "source": "train/defect_detection_mac/runs/overspray_11s_1280_20261214_mac_v3, best.pt (epoch 121), validated again on this PC (ultralytics 8.4.183), val split (134 pictures: 43 defect, 91 OK)",
+ "overall": {
+  "images": 134,
+  "instances": 47,
+  "precision": 0.657,
+  "recall": 0.596,
+  "map50": 0.637,
+  "map50_95": 0.283
+ },
+ "classes": {
+  "Overspray": {
+   "images": 43,
+   "instances": 47,
+   "precision": 0.657,
+   "recall": 0.596,
+   "map50": 0.637,
+   "map50_95": 0.283
+  }
+ }
+}

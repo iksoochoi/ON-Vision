@@ -1,0 +1,25 @@
+Run: overspray_11s_1280_20261214_mac_v3 (2026-12-14, Mac Studio M5 Max, MPS, train/defect_detection_mac/train_overspray.py, batch 4)
+Folder name: overspray_v3 (ON_PREDICT_MODEL=overspray_v3); not the default model.
+
+Model: YOLO11s, 1 class (0: Overspray), imgsz 1280, 150 epochs from yolo11s.pt, lr0 0.001, batch 4, patience 0
+       (no early stop), best.pt = epoch 121. Trained with Python 3.9.6 / torch 2.8.0 / ultralytics 8.4.183.
+Data: train/defect_detection/data/overspray_yolo_2026-12-14_cut = 12-09 + the checked pictures WITH boxes of qc_1207-1209
+      (background removed as the Predict worker does)
+  train 518 pictures (defect 193 / OK 325, 200 boxes), val 134 pictures (defect 43 / OK 91, 47 boxes)
+  products ON1WH / ON1BL / ON1GR; views front/left/right/back only (no top)
+
+val (box, best.pt, run again on the PC, 12-14 val): mAP50=0.637  mAP50-95=0.283  P=0.657  R=0.596
+  overspray_v2 on the same val:                    mAP50=0.576  mAP50-95=0.261  P=0.592  R=0.555
+
+Same 12-14 val, per picture / shoe (defect found of 43 pictures, 27 shoes; OK with a box of 91 pictures, 24 shoes);
+no val picture is in any model's train set:
+  conf    v3                         v2                         12-01
+  0.15    38/43 26/27  10/91  8/24   32/43 23/27   4/91  4/24   42/43 26/27  25/91 16/24
+  0.20    34/43 25/27   9/91  7/24   30/43 21/27   3/91  3/24   41/43 26/27  19/91 14/24
+  0.25    31/43 24/27   7/91  5/24   24/43 18/27   3/91  3/24   38/43 26/27  15/91 12/24
+  0.30    30/43 23/27   4/91  3/24   20/43 15/27   1/91  1/24   32/43 22/27  11/91  9/24
+  0.40    25/43 21/27   3/91  3/24    9/43  9/27   0/91  0/24   -
+  0.50    21/43 19/27   2/91  2/24    4/43  4/27   0/91  0/24   -
+At the same false alarms about as good as v2 (v3 0.30 ~ v2 0.15: 30 vs 32 pictures, 23 vs 23 shoes, 3-4 OK shoes);
+its scores are higher and change slowly with conf (0.30-0.50), so the threshold is less touchy.
+Use ON_PREDICT_CONF 0.3 (0.4: fewer false alarms, fewer defects). The val is small (27 defect shoes): 1-2 shoes are noise.
