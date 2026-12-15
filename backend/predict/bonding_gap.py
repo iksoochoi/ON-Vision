@@ -520,12 +520,15 @@ def measure_full(gray, view, pts_norm, box=None, limit=LIMIT_MM, local=None, tra
     return measure_lines(gray, view, local, x, r, g, found, limit)
 
 
-def measure_lines(gray, view, local, x, r, g, found, limit=LIMIT_MM):
+def measure_lines(gray, view, local, x, r, g, found, limit=LIMIT_MM, bend=None, end_trim_mm=None):
     """The second half of measure_full: the two edges found along the side (x, r = upper, g = midsole, picture px,
     one point every side/30 px; found: the column has both edges) -> the measurement (the midsole fitted, slid points
     and the bent ends left out, the gap, its largest place, the length over the limit, the verdict). local: the result
     so far ({"view", "size", "qr_px" = the QR side in px (the virtual one with the cam plate), "mm_per_px", ...}),
-    kept in the result. Also used with the lines of the band model (gap_seg.py, 2026-12-14): the same measurement."""
+    kept in the result. Also used with the lines of the band model (gap_seg.py, 2026-12-14): the same measurement;
+    bend: a second midsole line the bent ends are also looked for on (the model's own line, 2026-12-15: the robust fit
+    smooths a short turn up at the heel away); an end bent on either line is left out. end_trim_mm: in place of
+    END_TRIM_MM (the model's band runs on round the heel corner)."""
     side, mmpx = local["qr_px"], local["mm_per_px"]
     H, W = gray.shape
     x, r, g, found = np.asarray(x, float), np.asarray(r, float), np.asarray(g, float), np.asarray(found, bool)
@@ -540,7 +543,7 @@ def measure_lines(gray, view, local, x, r, g, found, limit=LIMIT_MM):
     k = max(3, int(round(2.0 / mmpx / colw)) | 1)
     med = lambda v: np.array([np.median(v[max(0, i - k // 2):i + k // 2 + 1]) for i in range(len(v))])
     rs = med(r)
-    trim = int(round(END_TRIM_MM / mmpx / colw))                    # the ends: the shoe turns away there
+    trim = int(round((END_TRIM_MM if end_trim_mm is None else end_trim_mm) / mmpx / colw))   # the ends: the shoe turns away there
     ends = np.zeros(len(x), bool)
     ends[:trim] = ends[len(x) - trim:] = True
     # the toe (and heel) where the shoe bends up and turns away: the top of the midsole is seen wider there and the
@@ -551,6 +554,9 @@ def measure_lines(gray, view, local, x, r, g, found, limit=LIMIT_MM):
     fit = found & g_ok & ~ends
     if fit.sum() > 5:
         dev = np.abs(np.gradient(gs, x) - np.polyfit(x[fit], gs[fit], 1)[0])
+        if bend is not None:   # bent on either line
+            bl = np.asarray(bend, float)
+            dev = np.maximum(dev, np.abs(np.gradient(bl, x) - np.polyfit(x[fit], bl[fit], 1)[0]))
         zone = int(END_ZONE * len(x))
         lo = np.where(dev[:zone] > END_SLOPE)[0]
         hi = np.where(dev[len(x) - zone:] > END_SLOPE)[0]

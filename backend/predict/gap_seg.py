@@ -26,8 +26,48 @@ CONF = 0.25
 # the model's band is ~1 crop px wider than the algorithm's lines on each side (the mask takes the edge pixels): the
 # top edge moved down, the bottom edge up (crop px; found on the 368 val sides of the training, 2026-12-14)
 SHIFT_UP, SHIFT_MID = 1.07, -1.27
+# a YOLO box is at most ~960 px wide at imgsz 1600 (reg_max 16 x stride 32 on each side of its centre), the band
+# 1,200-1,500 px: the masks are not cut to their box (ultralytics does) or the band stops short of the toe and the heel
+# (2026-12-15: every val box 959-960 px). Outside its box a mask was not trained: only its parts touching a box are
+# kept, and the columns where the band is much thicker than inside the boxes (a blob running down: 105 mm on one side)
+# are dropped (THICK_X times the median thickness in the boxes, at least THICK_ADD crop px more).
+THICK_X, THICK_ADD = 2.0, 6
+# the bent toe / heel found on the model's midsole line (a running mean over BEND_MM: the px steps of the line left
+# out) instead of the algorithm's robust fit of it (20 mm wide, it smooths the short turn up at the heel away: the max
+# there +2-3 mm, 2026-12-15)
+BEND_MM = 6.0
+# the band runs on round the heel corner, where the upper turns away and the band is seen wider (the max there 1-3 mm
+# over the algorithm on left pictures, 2026-12-15): this much left out at both ends of the band (the algorithm: 3 mm of
+# its traced line, which mostly ends before the corner). Not the bend of the upper line: a gap is the upper going up.
+END_TRIM_MM = 10.0
 
 _lock = threading.Lock()   # one prediction at a time on the GPU
+
+
+def _no_crop(masks, boxes):
+    return masks
+
+
+def _clean(mask, boxes):
+    """The band mask (not cut to its boxes, crop px) -> its parts touching a box, the too thick columns dropped."""
+    n, lab = cv2.connectedComponents(mask.astype(np.uint8), connectivity=8)
+    keep = set()
+    for x0, y0, x1, y1 in boxes.astype(int):
+        keep |= set(np.unique(lab[max(0, y0):max(0, y1), max(0, x0):max(0, x1)]).tolist())
+    keep.discard(0)
+    if keep:
+        mask = np.isin(lab, sorted(keep))
+    cols = np.where(mask.any(0))[0]
+    if len(cols) < 10:
+        return mask
+    top = mask[:, cols].argmax(0)
+    thick = mask.shape[0] - mask[::-1, cols].argmax(0) - top
+    inside = np.zeros(len(cols), bool)
+    for x0, _, x1, _ in boxes:
+        inside |= (cols >= x0) & (cols <= x1)
+    t = float(np.median(thick[inside] if inside.any() else thick))
+    mask[:, cols[thick > max(THICK_X * t, t + THICK_ADD)]] = False
+    return mask
 
 
 def load(path, device):
@@ -57,14 +97,22 @@ def band(model, device, bgr, box):
     x0, y0, x1, y1 = crop_box(box, W, H)
     s = LONG_SIDE / max(x1 - x0, y1 - y0)
     crop = cv2.resize(bgr[y0:y1, x0:x1], None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
-    with _lock:
-        pr = model.predict(crop, imgsz=IMGSZ, conf=CONF, device=_dev(device), retina_masks=True, verbose=False)[0]
+    from ultralytics.utils import ops
+    with _lock:   # crop_mask is swapped only while this model predicts (the other models have no masks)
+        crop_mask, ops.crop_mask = ops.crop_mask, _no_crop
+        try:
+            pr = model.predict(crop, imgsz=IMGSZ, conf=CONF, device=_dev(device), retina_masks=True, verbose=False)[0]
+        finally:
+            ops.crop_mask = crop_mask
         if pr.masks is None or not len(pr.masks):
             return None
-        mask = (pr.masks.data > 0.5).any(0).cpu().numpy()
-        score = float(pr.boxes.conf.max())
+        best = int(pr.boxes.conf.argmax())   # not cut to its box, the best mask is the whole band; a second one was
+        mask = (pr.masks.data[best] > 0.5).cpu().numpy()   # e.g. the floor edge under the shoe (105 mm, 2026-12-15)
+        boxes = pr.boxes.xyxy[best:best + 1].cpu().numpy()
+        score = float(pr.boxes.conf[best])
     if mask.shape != crop.shape[:2]:
         mask = cv2.resize(mask.astype(np.uint8), (crop.shape[1], crop.shape[0]), interpolation=cv2.INTER_NEAREST) > 0
+    mask = _clean(mask, boxes)
     cols = np.where(mask.any(0))[0]
     if len(cols) < 10:
         return None
@@ -116,7 +164,10 @@ def measure_lines(bgr, box, view, found_band, rule, limit):
     gray, channel = bg.edge_image(bgr, box)
     local = {"view": view, "size": [W, H], "status": "ok", "limit_mm": limit,
              **{k: v for k, v in rule.items() if k != "status"}}
-    res = bg.measure_lines(gray, view, local, xs, r, g, near & (g > r), limit)
+    k = max(3, int(round(BEND_MM / rule["mm_per_px"] / colw)) | 1)
+    bend = np.array([np.mean(g[max(0, i - k // 2):i + k // 2 + 1]) for i in range(len(g))])
+    res = bg.measure_lines(gray, view, local, xs, r, g, near & (g > r), limit, bend=bend,
+                           end_trim_mm=END_TRIM_MM)
     if res.get("mode") != "full":
         return None
     res.update(method="model", band_score=round(score, 3), channel=channel)
