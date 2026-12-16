@@ -366,6 +366,11 @@ def main():
                 log(f"WARNING: overlap model not loaded ({type(e).__name__}: {e}): no overlap verdict")
     log("overlap: " + (f"ON, {OVERLAP_NAME} on {OVERLAP[0][1]}, the {C.PREDICT_OVERLAP_VIEW} picture, a defect at "
                        f"p >= {C.PREDICT_OVERLAP_THR:g}" if OVERLAP else "off"))
+    names = getattr(model, "names", None) or {}
+    names = list(names.values()) if isinstance(names, dict) else list(names)
+    defects = ([n for n in names if n not in C.PREDICT_OK_CLASSES] + ([predictions.GAP_CLASS] if C.PREDICT_GAP else [])
+               + ([predictions.OVERLAP_CLASS] if OVERLAP else []))   # what this worker finds, shown on the Predict page
+    log("defects: " + ", ".join(defects))
     log(f"started: model {C.PREDICT_MODEL_NAME}, device {device}, imgsz {C.PREDICT_IMGSZ}, conf {C.PREDICT_CONF}, "
         f"threads {C.PREDICT_THREADS}, ok classes {C.PREDICT_OK_CLASSES}")
 
@@ -499,6 +504,7 @@ def main():
             predictions.write_status({
                 "pid": os.getpid(), "ts": now, "started": started, "device": device, "model": C.PREDICT_MODEL_NAME,
                 "seg_model": SEG_NAME if seg else None,
+                "defects": defects,
                 "imgsz": C.PREDICT_IMGSZ, "processed": stats["processed"], "failed": stats["failed"],
                 "pending": len(pending), "last_id": stats["last_id"], "last_ms": stats["last_ms"],
                 "avg_ms": round(stats["total_ms"] / stats["processed"]) if stats["processed"] else None, "live": live,

@@ -93,6 +93,11 @@ async function saveSets(body, button, download) {
 
 function renderWorker(status) {
   const chip = $('workerChip');
+  const kinds = $('defectChip');   // the defects the running worker finds (older workers do not say: hidden)
+  const defects = status && status.alive && Array.isArray(status.defects) ? status.defects : [];
+  kinds.hidden = !defects.length;
+  kinds.textContent = 'detects: ' + defects.join(' · ');
+  kinds.title = "Defects the worker finds: the model's classes, the bonding gap and the overlap when they are on";
   if (!status || !status.alive) {
     chip.className = 'chip warn';
     chip.textContent = 'worker: not running';

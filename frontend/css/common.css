@@ -163,6 +163,7 @@ body.nav-open .sidenav a span {
 .chip.ok { color: var(--ok); }
 .chip.ng { color: var(--ng); }
 .chip.warn { color: var(--warn); }
+.chip[hidden] { display: none; }
 
 
 .lightbox {
