@@ -51,14 +51,38 @@ def draw_gap(out, gap, thick, scale):
     return out
 
 
-def draw(image, detections, corrected, ok_classes, max_side, gap=None):
+def draw_overlap(out, overlap, thick, scale):
+    """An overlap defect of this camera (result["overlap"], the Overlap model) as on the Predict page: the zone it judged
+    (dashed red) and "Overlap p". Nothing when it is not a defect (p stays in result.json)."""
+    if not overlap or not overlap.get("defect") or not overlap.get("zone"):
+        return out
+    h, w = out.shape[:2]
+    x0, y0, x1, y1 = (int(overlap["zone"][0] * w), int(overlap["zone"][1] * h), int(overlap["zone"][2] * w), int(overlap["zone"][3] * h))
+    dash = max(12, w // 120)
+    for x in range(x0, x1, 2 * dash):
+        for y in (y0, y1):
+            cv2.line(out, (x, y), (min(x + dash, x1), y), RED, thick)
+    for y in range(y0, y1, 2 * dash):
+        for x in (x0, x1):
+            cv2.line(out, (x, y), (x, min(y + dash, y1)), RED, thick)
+    label = f"Overlap {overlap['p']:.2f}" if overlap.get("p") is not None else "Overlap"
+    (tw, th), base = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, scale, max(1, thick - 1))
+    top = min(max(y0 + 4, 0), h - th - base - 4)
+    cv2.rectangle(out, (x0 + 4, top), (x0 + tw + 12, top + th + base + 4), RED, -1)
+    cv2.putText(out, label, (x0 + 8, top + th + 1), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), max(1, thick - 1), cv2.LINE_AA)
+    return out
+
+
+def draw(image, detections, corrected, ok_classes, max_side, gap=None, overlap=None):
     """The picture with the boxes drawn (a copy), scaled down to max_side (0 = as it is). detections: [{"class",
-    "conf", "box": fractions, "ctx": {"counted", "reasons"}}]. gap: the bonding gap of this camera (drawn first)."""
+    "conf", "box": fractions, "ctx": {"counted", "reasons"}}]. gap: the bonding gap of this camera, overlap: the overlap
+    when this is its camera (both drawn first)."""
     out = image.copy()
     h, w = out.shape[:2]
     thick = max(2, round(w / 700))
     scale = max(0.7, w / 1800)
     out = draw_gap(out, gap, thick, scale)
+    out = draw_overlap(out, overlap, thick, scale)
     for d in detections:
         x0, y0, x1, y1 = (int(d["box"][0] * w), int(d["box"][1] * h), int(d["box"][2] * w), int(d["box"][3] * h))
         ctx = d.get("ctx") or {}

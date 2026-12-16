@@ -11,7 +11,8 @@ through two models: the shoe segmentation (backend/models/shoe_segmentation) cut
 by flat grey, then the defect model looks at that picture (ON_PREDICT_SEG=0: at the picture as it was saved). After the
 model the bonding gap is measured on the left and right pictures as they were saved (bonding_gap.py, the QC viewer's
 measurement; the two lines found by the band model gap_seg.py on the GPU, ON_PREDICT_GAP_METHOD=algo: by the edge
-following of bonding_gap.py; ON_PREDICT_GAP=0: not measured): the set is a defect when the model or the gap says so. The camera app never
+following of bonding_gap.py; ON_PREDICT_GAP=0: not measured), then the Overlap model judges the top picture (overlap.py,
+ok / overlap; ON_PREDICT_OVERLAP=0: not judged): the set is a defect when the model, the gap or the overlap says so. The camera app never
 waits for it and never imports it: a slow or crashed worker cannot disturb the data collection. It runs at a low
 priority, with few CPU threads (the GPU does the work on a Mac), and a backlog is never worked off at the cost of the
 new sets: only the newest ON_PREDICT_MAX_BACKLOG waiting sets within ON_PREDICT_MAX_AGE_HOURS are considered.
@@ -210,6 +211,33 @@ def gap_text(gap):
     return f"gap {'BONDING_GAP ' if gap.get('defect') else ''}{', '.join(parts)} ({gap.get('ms')} ms)"
 
 
+OVERLAP = None   # (classifier (model, device, overlap index), segmentation model, its device) when judged, loaded in main()
+OVERLAP_NAME = f"{C.PREDICT_OVERLAP_MODEL.parent.name}/{C.PREDICT_OVERLAP_MODEL.name}"
+
+
+def judge_overlap(image):
+    """The Overlap of the top picture: {"model", "view", "thr", "status" ok | no shoe | no picture, "p", "defect",
+    "window", "zone", "cut", "ms"} (overlap.py); "error" when it broke (defect None: the other results stay)."""
+    from backend.predict import overlap
+    out = {"model": OVERLAP_NAME, "view": C.PREDICT_OVERLAP_VIEW, "thr": C.PREDICT_OVERLAP_THR}
+    if image is None:
+        return {**out, "status": "no picture", "defect": None}
+    try:
+        return {**out, **overlap.predict(OVERLAP[0], OVERLAP[1], OVERLAP[2], image, C.PREDICT_OVERLAP_IMGSZ, C.PREDICT_OVERLAP_THR)}
+    except Exception as e:
+        log(f"overlap failed: {type(e).__name__}: {e}\n{traceback.format_exc()}")
+        return {**out, "defect": None, "error": f"{type(e).__name__}: {e}"}
+
+
+def overlap_text(o):
+    """The overlap for the log: "overlap OVERLAP p 0.93 (120 ms)"."""
+    if o.get("error"):
+        return f"overlap ERROR {o['error']}"
+    if o.get("p") is None:
+        return f"overlap {o.get('status')}"
+    return f"overlap {'OVERLAP ' if o.get('defect') else ''}p {o['p']:.2f} ({o.get('ms')} ms)"
+
+
 def predict_set(meta, model, device, engine, cv2, seg=None):
     """Predict the pictures of one set. `seg`: (segmentation model, its device, the segment module) or None.
     Returns the result dict (see storage/predictions.py)."""
@@ -217,12 +245,15 @@ def predict_set(meta, model, device, engine, cv2, seg=None):
     primary = primary_role(meta)
     started = time.perf_counter()
     views, errors, seg_errors = {}, {}, {}
+    top_image = None   # the picture the Overlap model judges
     for role in list(meta.get("views") or [primary]):
         path = image_path(sid, role, primary=role == primary)
         image = cv2.imread(str(path)) if path.exists() else None
         if image is None:
             errors[role] = "picture missing" if not path.exists() else "picture cannot be read"
             continue
+        if role == C.PREDICT_OVERLAP_VIEW:
+            top_image = image
         h, w = image.shape[:2]
         found, look = None, image
         if seg is not None:
@@ -265,11 +296,16 @@ def predict_set(meta, model, device, engine, cv2, seg=None):
         result["errors"] = errors
     if not views:
         result["error"] = "no picture could be read"
+    model_defect = result["defect"]
     if C.PREDICT_GAP and views:   # after the model: a slow or failing measurement never loses the model's result
-        result["model_defect"] = result["defect"]
+        result["model_defect"] = model_defect
         result["gap"] = measure_gap(meta)
         result["defect"] = bool(result["defect"] or result["gap"].get("defect"))
-        result["ms"] = round((time.perf_counter() - started) * 1000)
+    if OVERLAP and views:
+        result["model_defect"] = model_defect
+        result["overlap"] = judge_overlap(top_image)
+        result["defect"] = bool(result["defect"] or result["overlap"].get("defect"))
+    result["ms"] = round((time.perf_counter() - started) * 1000)
     return result
 
 
@@ -316,6 +352,20 @@ def main():
     log("bonding gap: " + (f"ON, a defect over {C.PREDICT_GAP_LIMIT_MM:g} mm along {C.PREDICT_GAP_OVER_MM:g} mm, lines by "
                            + (f"the band model {GAP_MODEL_NAME} on {GAP_MODEL[1]}" if GAP_MODEL else "the algorithm")
                            if C.PREDICT_GAP else "off"))
+    global OVERLAP
+    if C.PREDICT_OVERLAP:
+        if not C.PREDICT_OVERLAP_MODEL.exists():
+            log(f"WARNING: overlap model not found ({C.PREDICT_OVERLAP_MODEL}): no overlap verdict")
+        else:
+            try:
+                from backend.predict import overlap
+                cls = overlap.load(C.PREDICT_OVERLAP_MODEL, C.PREDICT_DEVICE)
+                seg_pair = (seg[0], seg[1]) if seg else engine.load(C.PREDICT_SEG_MODEL, C.PREDICT_DEVICE)
+                OVERLAP = (cls, *seg_pair)
+            except Exception as e:   # the other results still come
+                log(f"WARNING: overlap model not loaded ({type(e).__name__}: {e}): no overlap verdict")
+    log("overlap: " + (f"ON, {OVERLAP_NAME} on {OVERLAP[0][1]}, the {C.PREDICT_OVERLAP_VIEW} picture, a defect at "
+                       f"p >= {C.PREDICT_OVERLAP_THR:g}" if OVERLAP else "off"))
     log(f"started: model {C.PREDICT_MODEL_NAME}, device {device}, imgsz {C.PREDICT_IMGSZ}, conf {C.PREDICT_CONF}, "
         f"threads {C.PREDICT_THREADS}, ok classes {C.PREDICT_OK_CLASSES}")
 
@@ -350,7 +400,8 @@ def main():
             + (f", shoe cut out in {len(result['seg']['background_removed'])} of {len(result['views'])} pictures" if result.get("seg") else "")
             + (f", pictures missing: {', '.join(result['errors'])}" if result.get("errors") else "")
             + (f", segmentation failed: {', '.join(result['seg']['errors'])}" if (result.get("seg") or {}).get("errors") else "")
-            + (f", {gap_text(result['gap'])}" if result.get("gap") else ""))
+            + (f", {gap_text(result['gap'])}" if result.get("gap") else "")
+            + (f", {overlap_text(result['overlap'])}" if result.get("overlap") else ""))
         return result
 
     while True:

@@ -406,6 +406,14 @@ PREDICT_GAP_PROCS = _env("ON_PREDICT_GAP_PROCS", 1, int) != 0
 # following of bonding_gap.py only. The model file missing: algo.
 PREDICT_GAP_METHOD = "algo" if _env("ON_PREDICT_GAP_METHOD", "model").strip().lower() == "algo" else "model"
 PREDICT_GAP_MODEL = _path("ON_PREDICT_GAP_MODEL", "backend/models/bonding_gap_seg/best.pt")
+# After the bonding gap the Overlap model (backend/predict/overlap.py, YOLO-cls, 2026-12-16) judges the vamp of the top
+# camera's picture: ok / overlap only (no place, no mm). The set is a defect when p(overlap) >= ON_PREDICT_OVERLAP_THR.
+# ON_PREDICT_OVERLAP=0: not judged; the model file missing: not judged either.
+PREDICT_OVERLAP = _env("ON_PREDICT_OVERLAP", 1, int) != 0
+PREDICT_OVERLAP_MODEL = _path("ON_PREDICT_OVERLAP_MODEL", "backend/models/overlap_cls/best.pt")
+PREDICT_OVERLAP_THR = max(0.01, min(0.99, _env("ON_PREDICT_OVERLAP_THR", 0.5, float)))
+PREDICT_OVERLAP_IMGSZ = max(32, _env("ON_PREDICT_OVERLAP_IMGSZ", 640, int))   # the model was trained at 640
+PREDICT_OVERLAP_VIEW = _env("ON_PREDICT_OVERLAP_VIEW", "top").strip() or "top"   # the camera it was trained on
 # Detections of these classes mean "fine", not "defect" (the model has a class for a good print)
 # What the Predict page shows next to a detection (computed when a set is opened, nothing is predicted again):
 # a box counts as ON the shoe when this part of it lies inside the shoe region of its picture ...

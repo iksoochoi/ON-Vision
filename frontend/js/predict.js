@@ -475,6 +475,31 @@ function gapCard(gap) {
     `${gap.calib ? `Cam plate calibration: ${esc(gap.calib[0])} ${esc((gap.calib[1] || '').replace('T', ' '))}. ` : ''}${gap.ms} ms.</div></div>`;
 }
 
+// The overlap (result.overlap, backend/predict/overlap.py) on its camera: the zone the Overlap model judged, dashed red,
+// only when it is a defect; the note of the caption gives p on that camera either way.
+const overlapOf = (res, role) => (res.overlap && res.overlap.view === role ? res.overlap : null);
+function overlapBox(o) {
+  if (!o || !o.defect || !o.zone) return '';
+  const [x0, y0, x1, y1] = o.zone;
+  return `<div class="det ovl" style="left:${x0 * 100}%;top:${y0 * 100}%;width:${(x1 - x0) * 100}%;height:${(y1 - y0) * 100}%">` +
+    `<i>Overlap ${Number(o.p).toFixed(2)}</i></div>`;
+}
+function overlapNote(o) {
+  if (!o) return '';
+  if (o.error) return ' · overlap error';
+  if (o.p == null) return ` · overlap ${esc(o.status || '-')}`;
+  return ` · <span class="${o.defect ? 'gap-bad' : ''}">overlap ${Number(o.p).toFixed(2)}</span>`;
+}
+function overlapCard(o) {
+  if (!o) return '';
+  const verdict = o.error ? `The judgement failed: ${esc(o.error)}` : (o.p == null ? `Not judged: ${esc(o.status || '-')}`
+    : `${o.defect ? '<span class="chip ng">OVERLAP</span>' : '<span class="chip ok">ok</span>'} p(overlap) ${Number(o.p).toFixed(2)}` +
+      `${o.cut ? ' · <span class="chip warn" title="The zone is wider or taller than the window the model sees: part of it was left out">zone cut</span>' : ''}`);
+  return `<div class="card"><h3>Overlap</h3><div>${verdict}</div><div class="hint">The Overlap model (${esc(o.model || 'overlap_cls')}) ` +
+    `looks at the vamp of the ${esc(o.view || 'top')} picture (toe to tongue, dashed box) and says only ok or overlap: no place, no size, no type. ` +
+    `The set is an OVERLAP when p ≥ ${o.thr} (ON_PREDICT_OVERLAP_THR).${o.ms != null ? ` ${o.ms} ms.` : ''}</div></div>`;
+}
+
 const REASON_TEXT = { fine: 'fine class', recurring: 'recurring', 'off shoe': 'off shoe' };
 const statusChip = (c) => {
   if (c.counted == null) return '-';
@@ -513,9 +538,10 @@ async function showSet(id) {
     const sharp = vc.sharpness == null ? '' : ` · sharp ${Math.round(vc.sharpness)}`;
     const cut = v && v.seg ? (v.seg.found ? ' · bg removed' : ' · no shoe outlined') : '';
     const g = ((res.gap || {}).views || {})[role];
-    const info = v ? `${dets.length} found${sharp}${cut}${gapNote(g)} · ${Math.round(v.ms)} ms` : esc(err || 'not predicted');
+    const o = overlapOf(res, role);
+    const info = v ? `${dets.length} found${sharp}${cut}${gapNote(g)}${overlapNote(o)} · ${Math.round(v.ms)} ms` : esc(err || 'not predicted');
     return `<div class="pred-cell"><div class="cap"><b>${esc(role)}</b><span>${info}</span></div>
-      <div class="pred-box" data-role="${esc(role)}"><img loading="lazy" alt="" src="${pictureUrl(id, role, 'thumb', v)}">${gapSvg(g)}${boxes(dets, vc.detections)}</div></div>`;
+      <div class="pred-box" data-role="${esc(role)}"><img loading="lazy" alt="" src="${pictureUrl(id, role, 'thumb', v)}">${gapSvg(g)}${overlapBox(o)}${boxes(dets, vc.detections)}</div></div>`;
   }).join('');
   const table = all.length
     ? '<div class="card"><h3>Detections</h3><table class="qr-table"><thead><tr><th>Camera</th><th>Class</th><th class="num">Score</th>' +
@@ -538,7 +564,7 @@ async function showSet(id) {
       · <button type="button" id="saveOne" class="secondary" style="padding:2px 10px" title="Save this set: the pictures with the boxes and a result.json">Save this set</button>
       · <button type="button" id="delOne" class="secondary" style="padding:2px 10px" title="Delete the result of this set (the set and its pictures stay)">Delete result</button></div>
     ${res.error ? `<div class="card">Failed: ${esc(res.error)}</div>` : ''}</div>
-    <div class="pred-grid">${cells}</div>${gapCard(res.gap)}${table}`;
+    <div class="pred-grid">${cells}</div>${gapCard(res.gap)}${overlapCard(res.overlap)}${table}`;
 }
 
 // the verdict of a set as the page shows it: corrected or raw (from the context of the detail)
@@ -552,7 +578,8 @@ function openLightbox(id, role) {
   $('lbImg').src = pictureUrl(id, role, 'image', v);
   $('lbBox').querySelectorAll('.det, .gap-lines').forEach((n) => n.remove());
   const vc = currentCtx && currentCtx.views ? currentCtx.views[role] : null;
-  $('lbBox').insertAdjacentHTML('beforeend', gapSvg(((current.gap || {}).views || {})[role]) + boxes(v ? v.detections : [], vc ? vc.detections : null));
+  $('lbBox').insertAdjacentHTML('beforeend', gapSvg(((current.gap || {}).views || {})[role]) + overlapBox(overlapOf(current, role)) +
+    boxes(v ? v.detections : [], vc ? vc.detections : null));
   $('lbCaption').textContent = `${role.toUpperCase()} · ${id}`;
   $('lbOpen').href = pictureUrl(id, role, 'image', v);
   $('lb').hidden = false;

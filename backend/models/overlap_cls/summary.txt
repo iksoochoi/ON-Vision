@@ -1,0 +1,17 @@
+Overlap model (backend/predict/overlap.py, ON_PREDICT_OVERLAP=1, the default since 2026-12-16; a defect at p >= ON_PREDICT_OVERLAP_THR 0.5)
+Run: overlap_cls_s_640_20261216_mac_v4 (2026-12-16, Mac Studio M5 Max, MPS, train/overlap_mac/06_train.py, about 5 min)
+
+Model: YOLO11s-cls, 2 classes (ok, overlap): ok / overlap only, no place, no mm, no type. imgsz 640, 60 epochs from
+       yolo11s-cls.pt, AdamW lr0 0.0005, cos_lr, dropout 0.2, fliplr 0.5, hsv 0.01/0.3/0.3, scale 0.1; best.pt = epoch 35.
+Input: the top camera's picture, the shoe mask (backend/models/shoe_segmentation, imgsz 960, conf 0.5, retina masks), the
+       zone 0.08..0.52 of the mask's height from the toe, a fixed 1024 px window of the 4000 x 3000 picture centred on
+       it, background and rows outside the zone grey (114). Same as train/overlap/05_make_dataset.py: keep them the same.
+Data (v4): captures/qc_* top pictures, picked by set: overlap 92 (grey / white 76, green 16), ok 144 (grey / white 103,
+       green 41); train 189 / val 47, stratified by class and colour, seed 0.
+
+Check:
+  5-fold CV (60 epochs each): AUC 0.958; p >= 0.5 overlap found 84/92, ok called overlap 8/144 (p >= 0.7: 77/92, 5/144)
+    grey / white AUC 0.948 (68/76, 6/103), green AUC 0.985 (16/16, 2/41)
+  val: overlap 14/18 (green 3/3), ok called overlap 0/29
+  QC Overlap sets not used in training (unclear ones): grey 41/101, green 17/76 called overlap
+Every OK picture was used for training: the false alarm rate on new OK shoes is known from the CV only (~6% at 0.5).

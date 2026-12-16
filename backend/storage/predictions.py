@@ -13,10 +13,14 @@
      "gap": {"algo", "limit_mm", "over_min_mm", "ms", "defect", "views": {"left" | "right": the bonding_gap result
              ("status" ok | unsure | fail | none, "max_mm", "median_mm", "over_mm", "upper" / "midsole": the two lines as
              [[x, y] fractions], "over": the parts over the limit, "why" ...)}, "error"} (the bonding gap, measured after the
-             model: backend/predict/bonding_gap.py), "model_defect": the model's verdict alone (sets with a "gap")}
-"defect" there is the RAW verdict: the model (any detection of a class that is not an ok class) or the bonding gap. The
-Predict page corrects the model's part (see Analysis below; the gap is not corrected) and shows the corrected verdict.
-A bonding gap defect is listed as the class GAP_CLASS (one per set) next to the classes of the model.
+             model: backend/predict/bonding_gap.py),
+     "overlap": {"model", "view" (top), "thr", "status" ok | no shoe | no picture, "p", "defect", "window", "zone" ([x0, y0,
+                 x1, y1] fractions), "cut", "ms", "error"} (the Overlap model on the top picture: backend/predict/overlap.py),
+     "model_defect": the model's verdict alone (sets with a "gap" or an "overlap")}
+"defect" there is the RAW verdict: the model (any detection of a class that is not an ok class), the bonding gap or the
+overlap. The Predict page corrects the model's part (see Analysis below; the gap and the overlap are not corrected) and
+shows the corrected verdict. A bonding gap defect is listed as the class GAP_CLASS, an overlap as OVERLAP_CLASS (one per
+set) next to the classes of the model.
 
 The worker also keeps captures/.predict/.status.json (is it alive, how fast, how many waiting).
 The index keeps a short summary of every result in memory (like the shoe index), so a page never reads the disk per
@@ -290,27 +294,44 @@ def gap_views(result):
     return sorted(v for v, r in ((result.get("gap") or {}).get("views") or {}).items() if r.get("defect"))
 
 
-def view_classes(dets, gap):
-    """{camera: {class: number of boxes}} (a bonding gap defect counts 1 on each camera it was found on)."""
+OVERLAP_CLASS = "Overlap"   # how an overlap defect (the Overlap model) is listed
+
+
+def overlap_views(result):
+    """The camera of an overlap defect ([] when not judged or not one)."""
+    o = result.get("overlap") or {}
+    return [o.get("view") or "top"] if o.get("defect") else []
+
+
+def extra_defects(result):
+    """{class: [cameras]} of the defects that are not boxes of the model (bonding gap, overlap): never corrected."""
+    out = {GAP_CLASS: gap_views(result), OVERLAP_CLASS: overlap_views(result)}
+    return {k: v for k, v in out.items() if v}
+
+
+def view_classes(dets, extra):
+    """{camera: {class: number of boxes}} (a bonding gap / overlap defect counts 1 on each camera it was found on)."""
     out = {}
     for d in dets:
         c = out.setdefault(d["role"], {})
         c[d["cls"]] = c.get(d["cls"], 0) + 1
-    for v in gap:
-        out.setdefault(v, {})[GAP_CLASS] = 1
+    for cls, cams in extra.items():
+        for v in cams:
+            out.setdefault(v, {})[cls] = 1
     return out
 
 
 def summarise(result, dets, ok_classes=()):
     """The short form the lists use (raw verdict); `dets` as made by PredictIndex._detections."""
-    gap = gap_views(result)
-    classes = dict(result.get("classes") or {}, **({GAP_CLASS: 1} if gap else {}))
+    extra = extra_defects(result)
+    classes = dict(result.get("classes") or {}, **{k: 1 for k in extra})
     best = max((d["conf"] for d in dets if d["cls"] not in ok_classes), default=None)
     return {"id": result["id"], "tk": time_key(result["id"]), "time": result.get("timestamp") or "",
             "shoe_id": result.get("shoe_id"), "defect": result.get("defect"), "count": result.get("count", 0),
-            "classes": classes, "best": best, "ms": result.get("ms"), "error": result.get("error"), "gap_views": gap,
-            "defect_views": sorted({d["role"] for d in dets if d["cls"] not in ok_classes} | set(gap)),
-            "view_classes": view_classes(dets, gap)}
+            "classes": classes, "best": best, "ms": result.get("ms"), "error": result.get("error"),
+            "gap_views": extra.get(GAP_CLASS, []), "overlap_views": extra.get(OVERLAP_CLASS, []), "extra": extra,
+            "defect_views": sorted({d["role"] for d in dets if d["cls"] not in ok_classes} | {v for c in extra.values() for v in c}),
+            "view_classes": view_classes(dets, extra)}
 
 
 class PredictIndex:
@@ -448,14 +469,15 @@ class PredictIndex:
                 classes = {}
                 for d in counted:
                     classes[d["cls"]] = classes.get(d["cls"], 0) + 1
-                gap = s.get("gap_views") or []   # the bonding gap is not corrected
-                if gap:
-                    classes[GAP_CLASS] = 1
+                extra = s.get("extra") or {}   # the bonding gap and the overlap are not corrected
+                for k in extra:
+                    classes[k] = 1
+                cams = {v for c in extra.values() for v in c}
                 undecided = s["error"] or s["defect"] is None
-                result[sid] = {"flags": flags, "defect": None if undecided else bool(counted or gap), "count": len(counted),
+                result[sid] = {"flags": flags, "defect": None if undecided else bool(counted or extra), "count": len(counted),
                                "classes": classes, "best": max((d["conf"] for d in counted), default=None),
-                               "defect_views": sorted({d["role"] for d in counted} | set(gap)),
-                               "view_classes": view_classes(counted, gap)}
+                               "defect_views": sorted({d["role"] for d in counted} | cams),
+                               "view_classes": view_classes(counted, extra)}
             self._analysis = (self.version, result)
             return result
 
@@ -548,7 +570,7 @@ class PredictIndex:
                 day["inspected"] += 1
                 day["defect" if r["defect"] else "ok"] += 1
         rows, _ = self.page("all", None, None, recent, 0, corrected)
-        keys = ("id", "time", "shoe_id", "defect", "error", "classes", "defect_views", "gap_views")
+        keys = ("id", "time", "shoe_id", "defect", "error", "classes", "defect_views", "gap_views", "overlap_views")
         return {"day": day, "recent": [{k: r.get(k) for k in keys} for r in rows]}
 
     def remove(self, sample_ids):

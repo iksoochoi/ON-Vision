@@ -6,6 +6,7 @@
 - `run_folder.py`, `bench.py`: 카메라 없이 PC/Mac에서 시험하는 도구(아래).
 - `engine.py`: 위 셋이 같이 쓰는 모델 로드/추론/그리기.
 - `bonding_gap.py`: Bonding gap(스프레이 끝 ~ 미드솔 턱 간격) 측정. QC viewer(`train/qc_sheet`)에서 만든 것을 그대로 옮김(2026-11-24). 워커가 불량 모델 다음에 left·right 사진을 잽니다. 캠플레이트 템플릿과 보정값은 `backend/models/bonding_gap/`. QC 내보내기 폴더 전체 측정: `python -m backend.predict.bonding_gap <폴더> [--draw <출력>]`.
+- `overlap.py`: Overlap 판정(YOLO-cls, `backend/models/overlap_cls/best.pt`, 2026-12-16). 워커가 bonding gap 다음에 top 사진의 갑피 구간을 ok / overlap으로 판정합니다(위치·mm 없음). 잘라내는 방식은 `train/overlap/05_make_dataset.py`와 같아야 합니다.
 - `segment.py`: 신발 분할 모델(`backend/models/shoe_segmentation/best.pt`). 워커와 `run_folder.py --seg`가 사진에서 신발만 남긴 뒤(배경은 회색) 불량 모델에 넘깁니다. 배경 제거 사진을 만드는 코드는 `backend/storage/cutout.py`(웹도 같이 씀).
 
 ## 설치 (카메라 앱과 별도)

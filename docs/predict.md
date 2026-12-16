@@ -20,14 +20,15 @@ ON_PREDICT_MODEL=overspray # overspray | overspray_v2 | overspray_v3 | poc | pat
 - **주의: 모델을 바꿔도 이미 만든 결과(`captures/.predict/`)는 그대로 남습니다.** 이전 모델 결과를 새 모델로 바꾸려면 Predict 화면의 **Predict a period**에서 기간을 고르고 **again**을 켜서 예측하세요(아래 "기간 예측").
 - **Overspray 모델 주의**(2026-11-25 모델 `overspray_s_1280_20261125`): 학습 사진에 top 뷰가 없습니다(front/left/right/back만). top 사진의 박스는 특히 조심해서 보세요. 불량 예시는 ON1WH + ON1GR(11/16~21 QC)입니다. `ON_PREDICT_CONF`는 0.4로 두세요. 0.25면 정상 신발 12켤레 중 8켤레에 박스가 생기고, 0.4면 3켤레입니다(불량 신발 27켤레 중 18켤레 검출, 이전 모델은 0.25에서 11켤레). val의 ON1GR 정상 신발은 3켤레뿐이라 ON1GR 오검출은 현장에서 확인이 필요합니다.
 
-## 불량 검출 과정 (신발 배경 제거 → 불량 모델 → Bonding gap)
+## 불량 검출 과정 (신발 배경 제거 → 불량 모델 → Bonding gap → Overlap)
 ```
 1. 데이터 수집      카메라 5대에서 사진 1장씩 저장 (카메라 앱)
 2. 신발 분할        shoe segmentation 모델이 신발만 윤곽을 땁니다 (신발 틀·홀더·벨트 제외),
                     윤곽 밖은 균일한 회색(114)으로 바꾼 "배경 제거 사진"을 만듭니다
 3. 불량 검출        배경 제거 사진에 불량 모델(ON_PREDICT_MODEL)을 적용합니다
 4. Bonding gap      left·right 원본 사진에서 스프레이 끝 ~ 미드솔 턱 간격을 잽니다 (QC viewer와 같은 측정)
-5. 판정             모델 또는 bonding gap 중 하나라도 불량이면 DEFECT
+5. Overlap          top 원본 사진의 갑피(앞코~텅)를 Overlap 모델이 ok / overlap으로 판정합니다
+6. 판정             모델, bonding gap, overlap 중 하나라도 불량이면 DEFECT
 ```
 - 분할 모델: `backend/models/shoe_segmentation/best.pt`(YOLO11n-seg, 클래스 `shoe` 1개, 5대 카메라를 한 모델로 학습. 버전 3(2026-11-09): 암막 환경 2026-11-02 사진 1285장 + 이전 2026-10-24 사진 1292장, 두 환경 검증 IoU 모두 0.980). 정보는 같은 폴더의 `summary.txt`. (그 폴더의 `yolo11n-seg.pt`는 학습 전 범용 모델이라 쓰지 않습니다.)
 - 마스크는 `ON_PREDICT_SEG_GROW`(기본 사진 긴 변의 0.2%, 4000px 사진에서 약 8px)만큼 넓혀서 신발 가장자리를 지키고, 신발을 못 찾은 사진(`seg.found=false`)은 **원래 사진 그대로** 불량 검출합니다.
@@ -35,6 +36,15 @@ ON_PREDICT_MODEL=overspray # overspray | overspray_v2 | overspray_v3 | poc | pat
 - Predict 화면의 **Show background removed** 를 켜면 사진을 불량 모델이 본 모습(배경 제거)으로 바꿔 보여 줍니다. 사진 파일을 따로 저장하지 않고 저장된 윤곽으로 그때그때 만듭니다(`/api/predict/<id>/cutout`).
 - 끄려면 `ON_PREDICT_SEG=0`(저장된 그대로 검사). 모델 파일이 없으면 워커가 경고를 남기고 같은 방식으로 동작합니다.
 - 알아둘 점: `overspray` 모델은 이 배경 제거 사진과 같은 방식으로 만든 사진으로 학습했습니다(`train/defect_detection/make_cutout.py`). `poc` 모델은 배경이 있는 사진으로 학습했습니다. 배경 제거 사진에서는 배경에서 생기던 박스가 크게 줄지만(시험 3세트: 세트당 22~24개 → 3~7개), 실제 불량을 놓치는지는 재학습 전까지 확인이 필요합니다. 비교는 `run_folder.py`로 `--seg` 유무를 나눠 돌려 볼 수 있습니다.
+
+## Overlap (2026-12-16)
+- 모델: `backend/models/overlap_cls/best.pt`(YOLO11s-cls, 클래스 ok / overlap, v4 = `overlap_cls_s_640_20261216_mac_v4`, 정보는 같은 폴더 `summary.txt`). 코드 `backend/predict/overlap.py`.
+- **불량인지 아닌지만** 판정합니다. 위치·mm·종류는 내지 않습니다. 화면과 저장 사진의 점선 상자는 모델이 본 영역(갑피 구간)이지 불량 위치가 아닙니다.
+- 입력: top 원본 사진 → 신발 분할 마스크(학습 때와 같이 imgsz 960, conf 0.5, retina mask) → 마스크 높이의 0.08~0.52 구간(앞코 쪽) → 그 중심으로 원본 1024px 창, 배경과 구간 밖은 회색. 학습 스크립트 `train/overlap/05_make_dataset.py`와 **같아야** 합니다(바꾸면 둘 다).
+- p(overlap) ≥ `ON_PREDICT_OVERLAP_THR`(기본 0.5)이면 OVERLAP. 목록의 클래스는 `Overlap`(세트당 1개, top 카메라). 보정(corrections)은 적용되지 않습니다(bonding gap과 같음).
+- 성능(5-fold CV, 0.5 기준): 불량 84/92 검출, 정상 오검 8/144(약 6%). 회색/흰색 68/76·6/103, 초록 16/16·2/41. 정상 사진은 모두 학습에 썼으므로 새 정상 신발의 오검률은 CV로만 추정한 값입니다.
+- 시간: 세트당 약 0.1~0.2 s 추가(PC RTX 4060).
+- 끄기: `ON_PREDICT_OVERLAP=0`. 모델 파일이 없거나 읽지 못하면 판정 없이 동작(워커 로그에 WARNING). 결과 JSON의 `overlap`: `p`, `defect`, `thr`, `view`, `status`(ok / no shoe / no picture), `zone`, `window`, `cut`(구간이 창보다 커서 일부 잘림), `ms`, `error`.
 
 ## Bonding gap (Sidewall bonding margin)
 - 정의: 스프레이가 칠해진 끝과 미드솔 턱(ledge) 사이에 접착되지 않은 흰 띠의 폭. QC 기준서 "Sidewall Bonding Margin"(최대 4 mm)과 같은 것이고, QC viewer에서 만든 측정을 **그대로** 씁니다(`backend/predict/bonding_gap.py`, 2026-11-24에 `train/qc_sheet`에서 옮김. 측정 내용은 바꾸지 않았고, 같은 세트에서 QC viewer와 값이 같은 것을 확인함).
@@ -214,6 +224,11 @@ Predict 화면에서 **불량 탐지 결과만** 지웁니다. 세트와 사진�
 | `ON_PREDICT_GAP_PROCS` | `1` | (algo일 때) 좌우를 워커 프로세스 2개에서 동시에 측정 (0 = 예전처럼 스레드 2개) |
 | `ON_PREDICT_GAP_METHOD` | `model` | 두 선을 band 모델로 찾음(GPU) / `algo` = 예전 알고리즘만 |
 | `ON_PREDICT_GAP_MODEL` | `backend/models/bonding_gap_seg/best.pt` | band 모델 파일 |
+| `ON_PREDICT_OVERLAP` | `1` | bonding gap 다음에 top 사진 Overlap 판정 (0 = 안 함) |
+| `ON_PREDICT_OVERLAP_MODEL` | `backend/models/overlap_cls/best.pt` | Overlap 모델 파일 |
+| `ON_PREDICT_OVERLAP_THR` | `0.5` | p(overlap)이 이 값 이상이면 OVERLAP |
+| `ON_PREDICT_OVERLAP_IMGSZ` | `640` | Overlap 모델 입력 크기(학습 때와 같음) |
+| `ON_PREDICT_OVERLAP_VIEW` | `top` | 판정할 카메라(학습한 카메라) |
 | `ON_PREDICT_THREADS` | `2` | torch CPU 스레드 수 |
 | `ON_PREDICT_MAX_AGE_HOURS` | `24` | 이보다 오래된 세트는 안 함(0 = 제한 없음) |
 | `ON_PREDICT_MAX_BACKLOG` | `100` | 밀리면 최신 이 개수만, 오래된 것은 건너뜀 |

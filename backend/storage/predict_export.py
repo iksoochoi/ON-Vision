@@ -56,7 +56,8 @@ def _set_record(sample_id, corrected, originals, folder, ok_classes, max_side):
                          "counts": c.get("counted"), "left_out": c.get("reasons") or [],
                          "class_map50": (metrics.get(d["class"]) or {}).get("map50"), "ctx": c})
         gap = ((result.get("gap") or {}).get("views") or {}).get(role)
-        annotated = draw(image, dets, corrected, ok_classes, max_side, gap)
+        ov = result.get("overlap") if (result.get("overlap") or {}).get("view") == role else None
+        annotated = draw(image, dets, corrected, ok_classes, max_side, gap, ov)
         write_jpg(out_dir / f"{role}.jpg", annotated)
         if originals:
             (out_dir / "original").mkdir(exist_ok=True)
@@ -80,6 +81,10 @@ def _set_record(sample_id, corrected, originals, folder, ok_classes, max_side):
         g = result["gap"]
         doc["bonding_gap"] = {"defect": g.get("defect"), "limit_mm": g.get("limit_mm"), "over_min_mm": g.get("over_min_mm"),
                               "model_defect": result.get("model_defect"), **({"error": g["error"]} if g.get("error") else {})}
+    if result.get("overlap"):
+        o = result["overlap"]
+        doc["overlap"] = {k: o.get(k) for k in ("defect", "p", "thr", "view", "status", "model", "zone", "cut", "error")
+                          if o.get(k) is not None}
     (out_dir / "result.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
     return summary, None
 

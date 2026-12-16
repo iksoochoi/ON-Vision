@@ -147,6 +147,15 @@ function gapSvg(g) {
     `<polyline class="gap-mid" points="${pts(run.map(([x, , yg]) => [x, yg]))}"/>`).join('') + '</svg>';
 }
 
+// an overlap (the Overlap model) on its camera: the zone it judged, dashed red, only when it is a defect
+const overlapOf = (res, role) => (res.overlap && res.overlap.view === role && res.overlap.defect ? res.overlap : null);
+function overlapBox(o) {
+  if (!o || !o.zone) return '';
+  const [x0, y0, x1, y1] = o.zone;
+  return `<div class="det ovl" style="left:${x0 * 100}%;top:${y0 * 100}%;width:${(x1 - x0) * 100}%;height:${(y1 - y0) * 100}%">` +
+    '<i>Overlap</i></div>';
+}
+
 async function showSet(id, flash) {
   let data;
   try {
@@ -182,6 +191,7 @@ async function showSet(id, flash) {
     const max = Math.max(...gaps.map(([, g]) => g.max_mm || 0));
     why.push(`Bonding gap · ${gaps.map(([r]) => r).join(', ')} · max ${max.toFixed(1)} mm`);
   }
+  if (res.overlap && res.overlap.defect) why.push(`Overlap · ${res.overlap.view || 'top'}`);
   const tags = why.map((w) => `<span class="tag">${esc(w)}</span>`);
   // a defect: the headline names the defect (the red card already says it is one), no tag row under it
   const word = s === 'defect' && why.length ? why.join(' / ') : WORD[s];
@@ -197,12 +207,14 @@ async function showSet(id, flash) {
     const view = views[role];
     const dets = view && s !== 'error' ? decisive(view.detections || [], ((ctx.views || {})[role] || {}).detections) : [];
     const g = ((res.gap || {}).views || {})[role];
-    const bad = s === 'defect' && (dets.length || (g && g.defect));
-    const note = s !== 'error' && g && g.defect && g.max_mm != null ? `bonding gap ${Number(g.max_mm).toFixed(1)} mm` : '';
+    const o = overlapOf(res, role);
+    const bad = s === 'defect' && (dets.length || (g && g.defect) || o);
+    const note = s !== 'error' && g && g.defect && g.max_mm != null ? `bonding gap ${Number(g.max_mm).toFixed(1)} mm`
+      : (s !== 'error' && o ? 'overlap' : '');
     // a camera with the defect is shown big: the full picture, the thumbnail would be blurred
     const pic = (data.views || []).includes(role)
       ? `<div class="pred-box" data-role="${esc(role)}"><img alt="" src="${imageUrl(id, role, bad ? 'image' : 'thumb')}">` +
-        `${s === 'error' ? '' : gapSvg(g)}${boxes(dets)}</div>`
+        `${s === 'error' ? '' : gapSvg(g) + overlapBox(o)}${boxes(dets)}</div>`
       : '<div class="missing">no picture</div>';
     return { bad, html: `<div class="mon-view${bad ? ' bad' : ''}"><div class="cap">${esc(role)}<span>${esc(note)}</span></div>${pic}</div>` };
   });
@@ -232,7 +244,7 @@ function openLightbox(role) {
   const dets = view ? decisive(view.detections || [], ((detail.ctx.views || {})[role] || {}).detections) : [];
   $('lbImg').src = imageUrl(detail.id, role, 'image');
   $('lbBox').querySelectorAll('.det, .gap-lines').forEach((n) => n.remove());
-  $('lbBox').insertAdjacentHTML('beforeend', gapSvg(((detail.res.gap || {}).views || {})[role]) + boxes(dets));
+  $('lbBox').insertAdjacentHTML('beforeend', gapSvg(((detail.res.gap || {}).views || {})[role]) + overlapBox(overlapOf(detail.res, role)) + boxes(dets));
   $('lbCaption').textContent = `${role.toUpperCase()} · ${detail.res.shoe_id || detail.id}`;
   $('lb').hidden = false;
 }
