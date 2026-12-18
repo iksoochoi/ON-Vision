@@ -27,6 +27,8 @@ def _load_dotenv(path):
         value = value.strip()
         if value[:1] in ("'", '"') and value.count(value[0]) >= 2:
             value = value[1:value.index(value[0], 1)]
+        elif value.startswith("#"):   # "KEY= # comment": an empty value, not the comment
+            value = ""
         else:
             value = value.split(" #", 1)[0].strip()
         os.environ.setdefault(key.strip(), value)
@@ -237,10 +239,14 @@ QR_ENABLED = _env("ON_QR", 1, int) != 0
 QR_SCAN_HZ = _env("ON_QR_SCAN_HZ", 5.0, float)  # live scans per second of EACH scanned camera
 # Cameras searched for the QR code (live and on the saved pictures), e.g. "left,right". Empty = all.
 QR_CAMERAS = [r.strip().lower() for r in _env("ON_QR_CAMERAS", "").split(",") if r.strip()]
-# Only QR codes whose value starts with one of these (comma-separated, case does not matter) are the shoe's code;
-# any other code in the picture is passed over as if it were not there. 2026-11-27: the line also sticks its own QR
-# label on the last (e.g. "11-009-L-LS-R-120-1591"); the shoe's code is "ON1...". Empty = every code counts.
-QR_PREFIXES = [p.strip().upper() for p in _env("ON_QR_PREFIX", "ON1").split(",") if p.strip()]
+# Which QR codes are the shoe's code; any other code in the picture is passed over as if it were not there.
+# The line sticks its own QR labels on the last (e.g. "11-009-L-LS-R-120-1591", the number of the last) and test
+# stickers carry article codes ("3UG3002006USM050RH"): they start with a digit, the shoe's code with letters
+# ("ON1BL-B-B#...", 2026-12-18 "CBS2WH-W-L#..."). ON_QR_SKIP_DIGIT=1: a code starting with a digit is not the shoe's.
+QR_SKIP_DIGIT = _env("ON_QR_SKIP_DIGIT", 1, int) != 0
+# Besides, only codes starting with one of these (comma-separated, case does not matter); empty (the default since
+# 2026-12-18, was "ON1") = every code not skipped above, so a new shoe model needs no change here.
+QR_PREFIXES = [p.strip().upper() for p in _env("ON_QR_PREFIX", "").split(",") if p.strip()]
 # The shoe's QR value goes in front of the names of its saved files. Where it is looked for, in this order:
 # 1. the saved pictures of the shoe pass   2. what the live scanner read while the shoe passed
 # 3. the saved pictures again, searched in enlarged tiles (finds small codes)   4. what the live scanner

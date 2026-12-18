@@ -29,9 +29,13 @@ _local = threading.local()  # cv2 detectors are not thread-safe: one set per thr
 
 
 def accepted(text):
-    """True for the shoe's own code: its value starts with one of ON_QR_PREFIX (all codes when that is empty).
-    Other codes (the line's own label on the last, ...) are passed over by every reader, which then goes on looking."""
-    return not C.QR_PREFIXES or str(text).strip().upper().startswith(tuple(C.QR_PREFIXES))
+    """True for the shoe's own code: not starting with a digit (ON_QR_SKIP_DIGIT: the line's label on the last
+    "11-009-...", article codes on test stickers) and starting with one of ON_QR_PREFIX (when that is set).
+    Other codes are passed over by every reader, which then goes on looking."""
+    value = str(text).strip().upper()
+    if C.QR_SKIP_DIGIT and value[:1].isdigit():
+        return False
+    return not C.QR_PREFIXES or value.startswith(tuple(C.QR_PREFIXES))
 
 
 def _detectors():

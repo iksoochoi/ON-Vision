@@ -208,7 +208,7 @@ def read_located(gray, quads, origin, full_wh, deadline):
                     if mine:
                         return [_code(mine[0][0], quad, size, f"{tag}+{reader_name}" if reader_name == "zxing" else tag,
                                       origin, full_wh)]
-                    if found:   # another code (not the shoe's, ON_QR_PREFIX) sits here: no more time on it
+                    if found:   # another code (not the shoe's: decode.accepted) sits here: no more time on it
                         other = True
                         break
                 if other:
