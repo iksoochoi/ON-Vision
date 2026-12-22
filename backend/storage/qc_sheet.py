@@ -10,7 +10,7 @@ so backend.cli.qc_export takes them as they are. One shoe = one QR; a QR recorde
 'Conflict', with several defect types 'Multiple types' (the types in 'Types recorded').
 Made from train/qc_sheet/qr_only_workbook.py (pandas, on the PC). Changed: the lot of the QR is one or two letters
 (2026-11-10: EQBB-BA-K1, before EQBB-AN-K1 was read as A + lot N); the types of a shoe are counted one by one (a row
-with two types is two types); other models than ON1WH-B-B (2026-11-10: ON1GR-L-B, HM3LS Lucent/Black) and the
+with two types is two types); other models than ON1WH-B-B (2026-11-10: ON1GR-L-B, HM3LS Lucent/Black; 2026-12-18 CBS2WH-W-L) and the
 model code of the QR in "Model (QR)"; a row with nothing in the type columns (0/1, after 'Defect') takes the types
 of the grade columns (the same 18 types in the same order, between GRADE and OK; 2026-11-14 row 7385: only
 'Spray Quality' = C there), marked in Data's 'Type from'."""
@@ -29,8 +29,9 @@ NOT_TYPES = {"cell"}   # named columns after the type columns that are not a def
 X = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 # the lot: EQBB + 1-2 letters until 11.28 (EQBBAQK1, EQBBEWK1), EQB + 3 letters from 11.30 (EQBEABK1, EQBEATK1; 11.30-12.05:
-# 1,998 of 2,474 QR rows were left out as 'not a shoe QR' before this)
-QR_RE = re.compile(r"^(ON1[A-Z]{2}-[A-Z]-[A-Z])[#-](\d+)(T?)([LR])EQB(?:B)?([A-Z]{1,3}?)K1(W\d[AB])(\d)(\d{4})([LR])$")
+# 1,998 of 2,474 QR rows were left out as 'not a shoe QR' before this). The model code: any letters / digits starting
+# with a letter (ON1WH-B-B, ON1GR-L-B, ON1BL-B-B; from 12.18 CBS2WH-W-L, 'CBS2 White/Lucent': only ON1 was read before)
+QR_RE = re.compile(r"^([A-Z][A-Z0-9]{1,9}-[A-Z]-[A-Z])[#-](\d+)(T?)([LR])EQB(?:B)?([A-Z]{1,3}?)K1(W\d[AB])(\d)(\d{4})([LR])$")
 MULTIPLE = "Multiple types"
 SHOE_COLS = ["Date", "QR", "Model (QR)", "Unit (QR)", "L/R (QR)", "Size (QR)", "Last", "Lot", "Serial", "Rows", "Result", "Defect type",
              "Types recorded", "Conflict: types recorded", "Original rows"]
@@ -152,7 +153,7 @@ def process_master(path):
     hits = {i: sum(1 for r in rows[1:] if i < len(r) and QR_RE.match(_text(r[i]))) for i in range(width)}
     i_qr = max(hits, key=hits.get) if hits else None
     if not i_qr or not hits[i_qr]:
-        raise ValueError(f"'{MASTER}': no column with shoe QR values (ON1WH-B-B#...)")
+        raise ValueError(f"'{MASTER}': no column with shoe QR values (ON1WH-B-B#..., CBS2WH-W-L#...)")
     problems = []
     data = []
     get = lambda r, i: r[i] if i < len(r) else ""
