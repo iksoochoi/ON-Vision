@@ -30,7 +30,7 @@ ON_PREDICT_MODEL=overspray # overspray | overspray_v2 | overspray_v3 | poc | pat
 5. Overlap          top 원본 사진의 갑피(앞코~텅)를 Overlap 모델이 ok / overlap으로 판정합니다
 6. 판정             모델, bonding gap, overlap 중 하나라도 불량이면 DEFECT
 ```
-- 분할 모델: `backend/models/shoe_segmentation/best.pt`(YOLO11n-seg, 클래스 `shoe` 1개, 5대 카메라를 한 모델로 학습. 버전 3(2026-11-09): 암막 환경 2026-11-02 사진 1285장 + 이전 2026-10-24 사진 1292장, 두 환경 검증 IoU 모두 0.980). 정보는 같은 폴더의 `summary.txt`. (그 폴더의 `yolo11n-seg.pt`는 학습 전 범용 모델이라 쓰지 않습니다.)
+- 분할 모델: `backend/models/shoe_segmentation/best.pt`(YOLO11n-seg, 클래스 `shoe` 1개, 5대 카메라를 한 모델로 학습. 버전 4(2026-12-22): 버전 3 학습 사진 2577장(암막 2026-11-02 + 이전 2026-10-24) + 신규 신발 CBS2WH-W-L 745장, 검증 IoU CBS2 0.983(버전 3 0.934) / 암막 0.979(버전 3 0.980)). 정보는 같은 폴더의 `summary.txt`. (그 폴더의 `yolo11n-seg.pt`는 학습 전 범용 모델이라 쓰지 않습니다.)
 - 마스크는 `ON_PREDICT_SEG_GROW`(기본 사진 긴 변의 0.2%, 4000px 사진에서 약 8px)만큼 넓혀서 신발 가장자리를 지키고, 신발을 못 찾은 사진(`seg.found=false`)은 **원래 사진 그대로** 불량 검출합니다.
 - 결과 JSON의 카메라별 `seg`에 신발 윤곽(0~1 비율의 다각형), 신뢰도, 개수가 들어 있습니다. `views.<카메라>.shoe`(박스가 신발 위인지 보는 영역)도 이 윤곽의 박스로 바뀌어서, 이전에 카메라 앱의 영역이 없던(BACK/FRONT) 사진도 "신발 위/밖" 판정이 됩니다.
 - Predict 화면의 **Show background removed** 를 켜면 사진을 불량 모델이 본 모습(배경 제거)으로 바꿔 보여 줍니다. 사진 파일을 따로 저장하지 않고 저장된 윤곽으로 그때그때 만듭니다(`/api/predict/<id>/cutout`).

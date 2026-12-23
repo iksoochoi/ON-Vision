@@ -1,27 +1,32 @@
-Shoe segmentation model (best.pt): YOLO11n-seg, one class "shoe", all five cameras in one model. Version 3 (2026-11-09).
-Made on the PC in train/shoe_segmentation (not in git): 73 epochs (stopped early, best at epoch 52), imgsz 960, RTX 4060, 64 minutes.
+Shoe segmentation model (best.pt): YOLO11n-seg, one class "shoe", all five cameras in one model. Version 4 (2026-12-22).
+Made on the Mac Studio (run shoe_seg_v4_20261222_mac, dataset in train/shoe_segmentation, not in git): 80 epochs (best at
+epoch 73), imgsz 960, batch 8, mps, 7.2 hours.
 
-Why: the site got a dark room (2026-11-02). Version 2 (trained before it) found no shoe in 117 of 215 dark-room pictures, mostly green shoes.
+Why: the new shoe CBS2WH-W-L (2026-12-18, white / translucent upper). Version 3 drew it too small (it left out the pale
+edges) and made holes in it: mean IoU 0.934 on its val, 65 of 130 pictures under 0.95.
 
-Train: 2577 pictures.
-       1285 of 2026-11-02, dark room (labels data/labels_seg1102_2026-11-08, mask with a 15 px margin; about 6:4 green:grey shoes):
-            top 256, back 253, left 262, front 260, right 254.
-       1292 of 2026-10-24, before the dark room (the training pictures of version 2).
-Val:   215 pictures of 92 other 2026-11-02 shoe passes (all cameras of a pass on the same side, chosen per shoe colour):
-            top 44, back 47, left 38, front 40, right 46.
-       And the version 2 val (227 pictures of 2026-10-24), not trained on, to check the old room is still known.
+Train: 3322 pictures.
+       2577 of version 3 (2026-11-02 dark room and 2026-10-24 old room).
+        745 of CBS2WH-W-L, 149 shoes of the QC sheet of 2026-12-18 / 12-19, all five cameras (labels made with SAM2.1 and
+            the version 3 masks, holes and heel gaps filled, the last and the holder left out; all 875 looked at).
+Val:   345 pictures.
+       215 of version 3 (2026-11-02 dark room).
+       130 of CBS2WH-W-L, 26 other shoes (split by shoe: no shoe in both train and val).
 
-Result like the service (imgsz 960, conf 0.5, the most certain shoe), mean IoU with the label / pictures without a shoe:
-       2026-11-02 dark room: 0.980 / 0 (worst 0.940; top 0.969, back 0.973, front 0.984, right 0.987, left 0.988;
-                             green 0.981, grey 0.978). Version 2: 0.390 / 117.
-       2026-10-24 old room:  0.980 / 0 (worst 0.911). Version 2: 0.978 / 0.
-       A model on the 2026-11-02 pictures only did as well in the dark room but forgot the old room (0.869, 12 without a shoe).
-Speed: same model size as version 2 (about 20 ms per picture on an RTX 4060).
+Result like the service (imgsz 960, conf 0.5, the most certain shoe), mean IoU with the label, version 3 -> version 4:
+       CBS2WH-W-L:           0.934 -> 0.983 (under 0.95: 65 -> 6 of 130; pictures with holes in the mask: 3 -> 0;
+                             top 0.870 -> 0.963, back 0.942 -> 0.986, front 0.955 -> 0.991, left 0.948 -> 0.984,
+                             right 0.954 -> 0.989).
+       2026-11-02 dark room: 0.980 -> 0.979 (no picture worse by more than 0.01; green 0.981, grey 0.978).
+       No picture without a shoe in either model. The worst of version 4: CBS2 top 0.90-0.91, all at the holder
+       (QR block), where the labels are not sure either. Version 4 draws the outline a few px wider.
+       The 2026-10-24 old-room val was not checked again (not on the PC any more).
+Speed: same model size as version 3.
 
-The 2026-11-02 labels were made with SAM2.1 and not all checked by a person; the val uses the same kind of labels.
+The labels were made with SAM2.1 and not all checked by a person; the val uses the same kind of labels.
 Mask = the shoe (upper + sole) without the last (teal), the metal holder and the belt.
 
-Versions 1 (2026-10-27) and 2 (2026-10-29, 2026-10-24 pictures only) are in the git history of this file.
+Versions 1 (2026-10-27), 2 (2026-10-29) and 3 (2026-11-09) are in the git history of this file.
 
 yolo11n-seg.pt in train/shoe_segmentation is the general starting model of Ultralytics (80 COCO classes), NOT this model: it is not used.
 Ultralytics is AGPL-3.0 licensed (see backend/predict/requirements.txt).
