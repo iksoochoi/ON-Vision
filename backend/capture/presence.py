@@ -26,8 +26,9 @@ READY_UPDATES = 3       # the background is used after this many updates
 MIN_OBJECT = 0.005      # an object smaller than this part of the picture is noise
 
 # the direction in which the belt moves in each view: a shoe cut off by the border there is cut off for real. Front
-# and back look along the belt: the shoe comes closer and fills the picture, that is no cut.
-EDGE_AXES = {"top": "y", "left": "x", "right": "x", "front": "", "back": ""}
+# and back look along the belt: the shoe comes closer and fills the picture, that is no cut. front2 (2026-12-24) and front
+# look at the toe from the two diagonals: still mostly along the belt, as front.
+EDGE_AXES = {"top": "y", "left": "x", "right": "x", "front": "", "back": "", "front2": ""}
 DEFAULT_AXES = "x"
 
 

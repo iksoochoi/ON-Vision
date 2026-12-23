@@ -7,7 +7,7 @@ camera to see which tile reacts, then swap the ids in .env until every role show
 
 import sys
 
-ROLES = ("top", "front", "back", "left", "right")
+ROLES = ("top", "front", "back", "left", "right", "front2")   # front2: the 2nd front camera (2026-12-24)
 
 
 def main():
@@ -34,7 +34,7 @@ def main():
     print("\nPaste into .env (roles assigned in this order):")
     print("ON_CAMERAS=" + ",".join(f"{role}:{device_id}" for role, device_id in zip(ROLES, ids)))
     if len(ids) not in (1, len(ROLES)):
-        print(f"note: {len(ids)} device(s) found, the plan is {len(ROLES)} (1 top + 4 side)")
+        print(f"note: {len(ids)} device(s) found, the plan is {len(ROLES)} (1 top + 5 side: front / front2 on the two diagonals)")
 
 
 if __name__ == "__main__":

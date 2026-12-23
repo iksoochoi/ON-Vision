@@ -107,11 +107,12 @@ PREVIEW_SIZE = (1280, 960)  # 4:3, same field of view as the full-res and NN str
 # ON_CAMERAS="top:<deviceId>,front:<deviceId>,..." assigns a role to each OAK (see backend/cli/list_cameras.py).
 # Empty = one camera, role "top", first device found. The trigger camera detects the shoe; when
 # it fires, every camera contributes the frame closest in time to that moment (one "set").
-AUTO_ROLES = ("top", "front", "back", "left", "right")
+AUTO_ROLES = ("top", "front", "back", "left", "right", "front2")   # front2 (2026-12-24): the 2nd front camera; front and
+                                                                 # front2 look at the toe from the two diagonals
 
 
 def _parse_cameras(raw):
-    if raw.strip().lower() == "auto":   # up to 5 cameras: every free OAK takes the next role
+    if raw.strip().lower() == "auto":   # up to 6 cameras: every free OAK takes the next role
         return [(role, None) for role in AUTO_ROLES]
     cams, seen = [], set()
     for part in raw.split(","):

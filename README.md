@@ -48,8 +48,8 @@ qr/scanner : 옆 카메라(left, right)의 최신 프레임을 계속 스캔 (�
 capture/disk_guard : 디스크 사용률 90%에 도달하면 자동 캡처 중지
 ```
 
-- **기준 카메라(`top`)**가 신발을 감지하고 캡처를 시작합니다. 발동하면 5대 모두 같은 순간의 사진을 한 장씩 저장해 한 세트가 됩니다.
-- 신발 한 번이 지나가면 **카메라마다 가장 좋은 프레임 한 장**(5대 = 사진 5장)이 한 묶음으로 저장됩니다(기본 `ON_PICK_MODE=best`: 신발이 명확히 있고 가장 선명한 프레임, QR 카메라는 QR이 읽히는 프레임 우선). `ON_PICK_MODE=classic`이면 전·중·후 컷 3개(사진 15장)입니다. 자세히는 [capture-guide.md](docs/capture-guide.md).
+- **기준 카메라(`top`)**가 신발을 감지하고 캡처를 시작합니다. 발동하면 모든 카메라(2026-12-24부터 6대: top, front, front2, back, left, right)가 같은 순간의 사진을 한 장씩 저장해 한 세트가 됩니다. `front`와 `front2`는 앞코를 양쪽 대각선에서 봅니다.
+- 신발 한 번이 지나가면 **카메라마다 가장 좋은 프레임 한 장**(6대 = 사진 6장)이 한 묶음으로 저장됩니다(기본 `ON_PICK_MODE=best`: 신발이 명확히 있고 가장 선명한 프레임, QR 카메라는 QR이 읽히는 프레임 우선). `ON_PICK_MODE=classic`이면 전·중·후 컷 3개(카메라 수 × 3장)입니다. 자세히는 [capture-guide.md](docs/capture-guide.md).
 - Mac에서는 두 개의 LaunchAgent가 돕니다: 앱(`com.on.labeling`, 죽으면 10초 뒤 재시작)과 로그인 시 브라우저로 화면을 한 번 여는 서비스(`com.on.labeling.ui`). 로그인된 세션에서만 실행되므로 자동 로그인을 켜 두세요.
 - Docker는 쓰지 않습니다. macOS의 Docker는 컨테이너에 USB 장치를 연결하지 못합니다.
 
@@ -72,7 +72,7 @@ bash bin/setup_mac.sh                # 처음 한 번: .venv 생성 + 패키지 
 
 ### 보조 명령
 ```bash
-.venv/bin/python -m backend.cli.list_cameras     # 연결된 OAK의 장치 id와 .env에 붙일 ON_CAMERAS 줄
+.venv/bin/python -m backend.cli.list_cameras     # 연결된 OAK의 장치 id와 .env에 붙일 ON_CAMERAS 줄 (역할은 top, front, back, left, right, front2 순서로 붙음: 실시간 화면에서 확인 후 id를 바꿔 맞출 것)
 .venv/bin/python -m backend.cli.export_dataset   # YOLO 데이터셋 내보내기 (옵션: --reviewed-only --val-ratio --no-negatives --max-side)
 .venv/bin/python -m backend.cli.qr_bench <사진 폴더>   # 저장된 사진으로 QR 읽기 방식(기본/추가 시도/zxing) 비교
 .venv/bin/python -m backend.cli.fps_probe --sweep   # 카메라 1대가 요청한 fps대로 나오는지 측정 (앱/서비스를 먼저 멈출 것)
