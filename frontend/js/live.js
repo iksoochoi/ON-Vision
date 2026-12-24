@@ -266,15 +266,30 @@ function setMaximized(role) {
   }
 }
 
-// One long-polled JPEG per tile, reference camera included (browsers allow ~6 connections per host,
-// and the event stream uses one of them). The server answers as soon as a newer frame exists, so a
-// tile runs at the camera's own preview rate.
+// One long-polled JPEG per tile, reference camera included. The server answers as soon as a newer frame exists, so a
+// tile runs at the camera's own preview rate. Browsers open at most 6 connections per host and the event stream holds
+// one: with 6 cameras (front2, 2026-12-24) the polls alone would take all the rest and every button press would wait.
+// So at most SNAP_MAX polls run at once, in turn (each lasts about one frame); the others wait for a free place.
+const SNAP_MAX = 4;
+let snapBusy = 0;
+const snapQueue = [];
+async function snapAcquire() {
+  if (snapBusy < SNAP_MAX) { snapBusy += 1; return; }
+  await new Promise((resolve) => snapQueue.push(resolve));   // the place is handed over by snapRelease
+}
+function snapRelease() {
+  const next = snapQueue.shift();
+  if (next) next(); else snapBusy -= 1;
+}
+
 async function pollSnapshot(role, img) {
   let after = -1;
   let shown = null;
   while (document.getElementById('tile_' + role)) {          // ends when the tiles are rebuilt
     const c = cams[role];
     if (!c || !c.online || !c.stream_on) { after = -1; await sleep(700); continue; }
+    let pause = 0;
+    await snapAcquire();
     try {
       const r = await fetch(`/snapshot?cam=${encodeURIComponent(role)}&after=${after}&wait=700`);
       if (r.status === 200) {
@@ -284,9 +299,11 @@ async function pollSnapshot(role, img) {
         if (shown) URL.revokeObjectURL(shown);
         shown = url;
       } else if (r.status !== 204) {                          // 204 = nothing newer yet, ask again
-        await sleep(1000);
+        pause = 1000;
       }
-    } catch (e) { await sleep(1500); }
+    } catch (e) { pause = 1500; }
+    finally { snapRelease(); }
+    if (pause) await sleep(pause);
   }
   if (shown) URL.revokeObjectURL(shown);
 }
@@ -297,6 +314,7 @@ function buildTiles() {
   tilesKey = key;
   const box = document.getElementById('tiles');
   box.innerHTML = '';
+  box.dataset.count = camOrder.length;   // 6 cameras: a 3 x 3 grid (the main view 2 x 2 + 5), see live.css
   for (const role of camOrder) {
     const tile = document.createElement('div');
     tile.className = 'tile offline';

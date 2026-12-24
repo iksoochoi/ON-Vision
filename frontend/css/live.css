@@ -90,6 +90,11 @@ body.panel-open #panelToggle .pane { opacity: 1; }
 }
 .tiles:empty { display: none; }
 .tile.featured { grid-column: 1 / span 2; grid-row: 1 / span 2; }
+/* 6 cameras (front2, 2026-12-24): 3 x 3, the main view 2 x 2 at the top left, the other 5 round it */
+.tiles[data-count="6"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
 .tile-tools {
   position: absolute;
   top: 8px;

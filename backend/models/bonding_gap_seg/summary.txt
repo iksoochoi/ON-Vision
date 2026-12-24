@@ -1,4 +1,26 @@
 Bonding gap band model (backend/predict/gap_seg.py, ON_PREDICT_GAP_METHOD=model, the default since 2026-12-14)
+Run: gap_seg_s_1600_20261223_mac_mix (2026-12-23, Mac Studio, MPS, train/bonding_gap_seg/02_train.py, about 12.2 h)
+In place of gap_seg_s_1600_20261214_mac_full2 (2026-12-24): that one found no band on the new shoe CBS2WH-W-L
+(white / translucent upper); this one is the same model trained on ON1 + CBS2.
+
+Model: YOLO11s-seg, 1 class (0: gap_band), imgsz 1600, 80 epochs from yolo11s-seg.pt, batch 2, AdamW lr0 0.001, no
+       early stop; best.pt = epoch 74.
+Data: train/bonding_gap_seg/data_mix/dataset: the ON1 sides of data_full (below) + CBS2 of captures/qc_1218-1219
+      (18 sides drawn by the site, the rest drawn by a classifier learnt from them, cbs2_learn2.py):
+      train 2,213 (ON1 1,924 + CBS2 289) / val 440 (387 + 53).
+val (mask): mAP50 0.995, mAP50-95 0.333 (box 0.41); saturated, says little.
+
+Check (this PC, 2026-12-24):
+  CBS2, the 18 sides the site drew: the old model found no band on any; this one on all 18 (99.5-100 % of the
+  length). Mean line error: spray end 0.44 mm, midsole 0.37 mm (the 5 val sides 0.40 / 0.32); gap median -0.02 mm
+  on average; the max gap 0.47 mm low on average (3 sides more than 0.8 mm low: wide bands drawn a bit narrow).
+  CBS2 Bonding / Bonding_margin 9 shoes and OK val sides: the band found on every side, lines in place.
+  ON1 val sides: the lines lie on the old model's.
+  Watch: between the green pods of CBS2 the midsole line dips into the groove (the site's line goes straight over);
+  ON1 heel tip: a small blob past the shoe now and then (inside END_TRIM_MM).
+
+---- the model before (gap_seg_s_1600_20261214_mac_full2) ----
+Bonding gap band model (backend/predict/gap_seg.py, ON_PREDICT_GAP_METHOD=model, the default since 2026-12-14)
 Run: gap_seg_s_1600_20261214_mac_full2 (2026-12-14/15, Mac Studio M5 Max, MPS, train/bonding_gap_seg/02_train.py, about 11 h)
 In place of gap_seg_s_1600_20261211_mac (2026-12-15): that one drew the band on the middle of the side only.
 
