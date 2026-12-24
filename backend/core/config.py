@@ -266,7 +266,9 @@ QR_ZXING = _env("ON_QR_ZXING", 1, int) != 0   # use zxing-cpp in the extra attem
 # center shot the shoe being saved is in the middle of the picture, its neighbours are further out. A code counts
 # for this shoe with a weight that is 1 in the middle of the picture and falls to 0 at this distance from it
 # (fraction of the picture width); a code further out is a neighbour's and is ignored. 0 = off (every code counts).
-QR_CENTER_BAND = min(0.5, max(0.0, _env("ON_QR_CENTER_BAND", 0.4, float)))
+# 0.5 (default since 2026-12-24, was 0.4): the CBS2 label sits on the end of the last's plate, at the edge of the
+# side picture (x 0.04): it still counts a little; a code read alone wins with any weight above 0.
+QR_CENTER_BAND = min(0.5, max(0.0, _env("ON_QR_CENTER_BAND", 0.5, float)))
 # With the band on, live reads count only from frames this close (seconds) to the center shot
 QR_MATCH_SEC = max(0.1, _env("ON_QR_MATCH_SEC", 1.0, float))
 
