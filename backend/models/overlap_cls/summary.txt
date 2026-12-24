@@ -1,4 +1,24 @@
 Overlap model (backend/predict/overlap.py, ON_PREDICT_OVERLAP=1, the default since 2026-12-16; a defect at p >= ON_PREDICT_OVERLAP_THR 0.5)
+Run: overlap_cls_s_640_20261224_mac_v7 (2026-12-24, Mac Studio M5 Max, MPS, train/overlap_mac/06_train.py, about 6 min)
+In place of overlap_cls_s_640_20261216_mac_v4 (2026-12-24): that one called most OK sets of the new shoe CBS2WH-W-L
+overlap (76 of the 100 of the QC sheet 12-18 / 12-19).
+
+Model: YOLO11s-cls, 2 classes (ok, overlap), the same training as v4 (imgsz 640, 60 epochs, AdamW lr0 0.0005, ...).
+Input: as v4 (the whole vamp zone 0.08..0.52, 1024 px window, grey 114), the crops made with the shoe segmentation model
+       of the app (v4 of 2026-12-22).
+Data (v7): v4 + CBS2 of the QC sheet 12-18 / 12-19 (overlap 3, ok 100), without 17 washed-out green sets (before the light
+       was set) and 7 sets whose label is in doubt: overlap 82, ok 233; train 251 / val 64 (the ON1 sets keep the v4 split).
+       The middle-band box and box + CLAHE were tried by CV (AUC 0.936 / 0.945 against 0.955 for the whole zone: no gain).
+
+Check (val 64; its 43 ON1 sets were val for v4 too):  v4 -> v7
+  AUC 0.958 -> 0.966; p >= 0.5: overlap found 15/16 -> 15/16, ok called overlap 13/48 -> 2/48
+  CBS2 ok called overlap 13/20 -> 0/20; the 1 CBS2 overlap set: v4 1.00 (it called nearly every CBS2 overlap) -> v7 0.00
+  ON1: overlap 11/12 -> 12/12, ok called overlap 0/28 -> 2/28 (48933L, 20789R)
+  CV 5 folds (v6 data, 322 sets): AUC 0.955; p >= 0.5 overlap 73/88, ok 3/234; CBS2 ok 0/100, CBS2 overlap 0/3.
+Limit: a CBS2 overlap is not found (3 examples only): more CBS2 overlap sets are needed.
+
+---- the model before (overlap_cls_s_640_20261216_mac_v4) ----
+Overlap model (backend/predict/overlap.py, ON_PREDICT_OVERLAP=1, the default since 2026-12-16; a defect at p >= ON_PREDICT_OVERLAP_THR 0.5)
 Run: overlap_cls_s_640_20261216_mac_v4 (2026-12-16, Mac Studio M5 Max, MPS, train/overlap_mac/06_train.py, about 5 min)
 
 Model: YOLO11s-cls, 2 classes (ok, overlap): ok / overlap only, no place, no mm, no type. imgsz 640, 60 epochs from

@@ -13,7 +13,7 @@ cache: false
 device: mps
 workers: 4
 project: /Users/onrunning/apps/limelia/overlap_mac/runs
-name: overlap_cls_s_640_20261216_mac_v4
+name: overlap_cls_s_640_20261224_mac_v7
 exist_ok: false
 pretrained: true
 cls_remap: true
@@ -111,4 +111,4 @@ auto_augment: null
 erasing: 0.0
 cfg: null
 tracker: tracktrack.yaml
-save_dir: /Users/onrunning/apps/limelia/overlap_mac/runs/overlap_cls_s_640_20261216_mac_v4
+save_dir: /Users/onrunning/apps/limelia/overlap_mac/runs/overlap_cls_s_640_20261224_mac_v7
