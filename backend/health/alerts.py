@@ -9,7 +9,7 @@ collect.emit() hands every WARNING / ERROR event (and every recovery) to notify(
     send is retried a few times, then logged (ALERT_FAILED, which is never sent itself).
 
 Settings (.env): ON_ALERT=1, ON_ALERT_WEBHOOK_URL (a secret: never printed or logged), ON_ALERT_PREFIX,
-ON_ALERT_COOLDOWN_SEC, ON_ALERT_DIGEST_SEC. `python -m backend.cli.test_alert` sends a test message.
+ON_ALERT_COOLDOWN_SEC, ON_ALERT_DIGEST_SEC, ON_ALERT_SKIP_CAMERAS (cameras not reported, e.g. front2). `python -m backend.cli.test_alert` sends a test message.
 
 The message is the JSON {"text": ...} that Google Chat webhooks take (*bold* and ```code blocks``` work in it);
 a message is kept under MESSAGE_LIMIT characters (Google Chat refuses longer ones), a long digest is split."""
@@ -63,6 +63,18 @@ def _key(value):
     return tuple(value) if isinstance(value, (list, tuple)) else (value,)
 
 
+def skipped(event):
+    """True for an event only about cameras of ON_ALERT_SKIP_CAMERAS: its own camera, or (a capture) the missing ones."""
+    skip = C.ALERT_SKIP_CAMERAS
+    if not skip:
+        return False
+    if event.get("camera"):
+        cams = {str(event["camera"]).lower()}
+    else:
+        cams = {c.strip().lower() for c in str((event.get("fields") or {}).get("missing") or "").split(",")} - {"", "-"}
+    return bool(cams) and cams <= skip
+
+
 def notify(event, now=None):
     """Hand one event (a dict from collect.emit) to the alerts. Decides whether it is sent; never raises."""
     global _disabled_reason
@@ -71,6 +83,8 @@ def notify(event, now=None):
         if C.ALERT and _disabled_reason != why:   # switched on but incomplete: say it once
             _disabled_reason = why
             print(f"[alerts] alerts are on but not usable: {why}")
+        return False
+    if skipped(event):
         return False
     now = time.monotonic() if now is None else now
     key = _key(event["key"])

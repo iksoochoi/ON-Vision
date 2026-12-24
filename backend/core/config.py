@@ -353,6 +353,9 @@ ALERT_WEBHOOK_URL = _env("ON_ALERT_WEBHOOK_URL", "").strip()
 ALERT_PREFIX = _env("ON_ALERT_PREFIX", "[ON-Vision]")                       # in front of the first line of a message
 ALERT_COOLDOWN_SEC = max(0.0, _env("ON_ALERT_COOLDOWN_SEC", 1800.0, float))   # the same problem is sent once per this time
 ALERT_DIGEST_SEC = max(0.0, _env("ON_ALERT_DIGEST_SEC", 60.0, float))         # problems within this time share one message
+# Cameras whose problems are not sent (2026-12-24, e.g. "front2" while it is being installed): CAMERA_DOWN / STALLED / FLAPPING
+# of that camera, and a CAPTURE_PARTIAL whose missing cameras are all in the list. collect.log still has every event.
+ALERT_SKIP_CAMERAS = frozenset(r.strip().lower() for r in _env("ON_ALERT_SKIP_CAMERAS", "").split(",") if r.strip())
 
 # ---- saved samples ---------------------------------------------------------
 # Automatic capture stops when this part (%) of the disk's capacity is used (see backend/capture/disk_guard.py).

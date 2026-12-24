@@ -76,6 +76,7 @@ ON_ALERT_WEBHOOK_URL="https://chat.googleapis.com/v1/spaces/.../messages?key=...
 # ON_ALERT_PREFIX=[ON-Vision]               # 메시지 첫 줄 앞에 붙는 말
 # ON_ALERT_COOLDOWN_SEC=1800                # 같은 문제는 이 시간에 한 번만 알림
 # ON_ALERT_DIGEST_SEC=60                    # 이 시간 안의 문제는 한 메시지로 묶음
+# ON_ALERT_SKIP_CAMERAS=front2             # 이 카메라의 문제는 알림 안 함(설치 중인 카메라 등, 쉼표로 여러 대)
 ```
 주소는 큰따옴표로 감싸세요(`&`와 `#`가 들어 있어도 안전합니다). 바꾼 뒤 앱을 다시 시작합니다.
 
@@ -99,6 +100,7 @@ curl -X POST -H "Content-Type: application/json; charset=UTF-8" -d '{"text":"ON-
 - **같은 문제는 30분에 한 번**(`ON_ALERT_COOLDOWN_SEC`). 그 사이 반복은 세어 두었다가 다음 메시지에 "+12 similar since the last message"로 알려 줍니다.
 - 1분 안에 생긴 문제들은 **한 메시지**로 묶입니다(`ON_ALERT_DIGEST_SEC`). 메시지 끝에는 그 순간 모든 카메라의 상태표가 붙습니다. 길면 여러 메시지로 나눕니다(Google Chat 길이 제한 때문).
 - **복구 메시지**는 문제 메시지를 보낸 경우에만 갑니다.
+- `ON_ALERT_SKIP_CAMERAS`에 적은 카메라는 알림을 보내지 않습니다(CAMERA_DOWN 등, 그 카메라만 빠진 CAPTURE_PARTIAL). 다른 카메라도 함께 빠진 촬영은 그대로 알리고, `collect.log`에는 모두 남습니다.
 - 웹훅이 안 되면 30초, 2분, 10분 뒤에 다시 시도하고, 그래도 안 되면 `collect.log`에 `ALERT_FAILED`로 남기고 다음 메시지에 합칩니다. 알림 문제 때문에 수집이 느려지는 일은 없습니다(별도 스레드).
 - 웹훅 주소(키와 토큰)는 어떤 로그에도 남지 않습니다. 서버가 오류 응답에 주소를 되돌려 줘도 가려서 기록합니다.
 
