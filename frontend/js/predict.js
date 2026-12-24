@@ -544,7 +544,9 @@ async function showSet(id) {
     const cut = v && v.seg ? (v.seg.found ? ' · bg removed' : ' · no shoe outlined') : '';
     const g = ((res.gap || {}).views || {})[role];
     const o = overlapOf(res, role);
-    const info = v ? `${dets.length} found${sharp}${cut}${gapNote(g)}${overlapNote(o)} · ${Math.round(v.ms)} ms` : esc(err || 'not predicted');
+    const skip = (res.skipped_views || []).includes(role);   // ON_PREDICT_VIEWS: the defect model does not judge this camera
+    const info = v ? `${dets.length} found${sharp}${cut}${gapNote(g)}${overlapNote(o)} · ${Math.round(v.ms)} ms`
+      : (err ? esc(err) : skip ? `defect model not used here${gapNote(g)}${overlapNote(o)}` : 'not predicted');
     return `<div class="pred-cell"><div class="cap"><b>${esc(role)}</b><span>${info}</span></div>
       <div class="pred-box" data-role="${esc(role)}"><img loading="lazy" alt="" src="${pictureUrl(id, role, 'thumb', v)}">${gapSvg(g)}${overlapBox(o)}${boxes(dets, vc.detections)}</div></div>`;
   }).join('');

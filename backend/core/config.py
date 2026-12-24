@@ -390,6 +390,11 @@ PREDICT_MODEL_NAME = (f"{PREDICT_MODEL.parent.name}/{PREDICT_MODEL.name}" if PRE
 PREDICT_DEVICE = _env("ON_PREDICT_DEVICE", "auto").strip().lower()   # auto (Apple GPU = mps, else cuda, else cpu) | cpu | mps | 0
 PREDICT_IMGSZ = max(32, _env("ON_PREDICT_IMGSZ", 1280, int))         # the model was trained at 1280
 PREDICT_CONF = max(0.01, min(0.99, _env("ON_PREDICT_CONF", 0.4, float)))   # minimum score of a detection
+# The cameras the defect model (overspray) judges (2026-12-24): it was trained on back / front / left / right pictures only,
+# never on top, and front / front2 look from new diagonals since 2026-12-24. "all" = every camera of the set. The other
+# cameras are not judged by it (the Overlap model still takes top, the bonding gap left / right).
+_views = _env("ON_PREDICT_VIEWS", "back,left,right").strip().lower()
+PREDICT_VIEWS = None if _views in ("", "all", "*") else frozenset(v.strip() for v in _views.split(",") if v.strip())
 PREDICT_THREADS = max(1, _env("ON_PREDICT_THREADS", 2, int))         # torch CPU threads (the GPU does the work on a Mac)
 PREDICT_MAX_AGE_HOURS = max(0.0, _env("ON_PREDICT_MAX_AGE_HOURS", 24.0, float))   # older sets are not predicted (0 = no limit)
 PREDICT_MAX_BACKLOG = max(1, _env("ON_PREDICT_MAX_BACKLOG", 100, int))   # more waiting than this: the OLDEST are left out

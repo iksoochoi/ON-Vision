@@ -213,6 +213,7 @@ Predict 화면에서 **불량 탐지 결과만** 지웁니다. 세트와 사진�
 | `ON_PREDICT_DEVICE` | `auto` | `auto`(mps → cuda → cpu) / `cpu` / `mps` / `0` |
 | `ON_PREDICT_IMGSZ` | `1280` | 입력 크기(학습 때와 같음). 줄이면 빨라지고 작은 결함은 놓칠 수 있음 |
 | `ON_PREDICT_CONF` | `0.4` | 검출 최소 점수 (Overspray 모델 2026-11-25 기준) |
+| `ON_PREDICT_VIEWS` | `back,left,right` | Overspray 모델이 판정하는 카메라(2026-12-24). 학습 사진에 top이 없고 front/front2는 새 대각선 각도라 제외. `all` = 모든 카메라. Overlap(top)과 Bonding Gap(left/right)은 이 설정과 무관 |
 | `ON_PREDICT_SEG` | `1` | 신발 배경 제거 후 불량 검출 (0 = 저장된 사진 그대로) |
 | `ON_PREDICT_SEG_MODEL` | `backend/models/shoe_segmentation/best.pt` | 신발 분할 모델 파일 |
 | `ON_PREDICT_SEG_IMGSZ` | `960` | 분할 모델 입력 크기(학습 때와 같음) |

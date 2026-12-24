@@ -245,6 +245,7 @@ def predict_set(meta, model, device, engine, cv2, seg=None):
     primary = primary_role(meta)
     started = time.perf_counter()
     views, errors, seg_errors = {}, {}, {}
+    skipped = []       # cameras the defect model does not judge (ON_PREDICT_VIEWS)
     top_image = None   # the picture the Overlap model judges
     for role in list(meta.get("views") or [primary]):
         path = image_path(sid, role, primary=role == primary)
@@ -254,6 +255,9 @@ def predict_set(meta, model, device, engine, cv2, seg=None):
             continue
         if role == C.PREDICT_OVERLAP_VIEW:
             top_image = image
+        if C.PREDICT_VIEWS is not None and role not in C.PREDICT_VIEWS:
+            skipped.append(role)
+            continue
         h, w = image.shape[:2]
         found, look = None, image
         if seg is not None:
@@ -292,9 +296,11 @@ def predict_set(meta, model, device, engine, cv2, seg=None):
                          "grow": C.PREDICT_SEG_GROW, "background_removed": [r for r, v in views.items() if (v.get("seg") or {}).get("found")]}
         if seg_errors:
             result["seg"]["errors"] = seg_errors
+    if skipped:
+        result["skipped_views"] = skipped
     if errors:
         result["errors"] = errors
-    if not views:
+    if not views and not skipped:
         result["error"] = "no picture could be read"
     model_defect = result["defect"]
     if C.PREDICT_GAP and views:   # after the model: a slow or failing measurement never loses the model's result
@@ -372,7 +378,8 @@ def main():
                + ([predictions.OVERLAP_CLASS] if OVERLAP else []))   # what this worker finds, shown on the Predict page
     log("defects: " + ", ".join(defects))
     log(f"started: model {C.PREDICT_MODEL_NAME}, device {device}, imgsz {C.PREDICT_IMGSZ}, conf {C.PREDICT_CONF}, "
-        f"threads {C.PREDICT_THREADS}, ok classes {C.PREDICT_OK_CLASSES}")
+        f"threads {C.PREDICT_THREADS}, ok classes {C.PREDICT_OK_CLASSES}, "
+        f"cameras {'all' if C.PREDICT_VIEWS is None else ','.join(sorted(C.PREDICT_VIEWS))}")
 
     stats = {"processed": 0, "failed": 0, "total_ms": 0, "last_id": None, "last_ms": None}
     started = time.time()
