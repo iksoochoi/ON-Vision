@@ -89,12 +89,26 @@ body.panel-open #panelToggle .pane { opacity: 1; }
   gap: 8px;
 }
 .tiles:empty { display: none; }
-.tile.featured { grid-column: 1 / span 2; grid-row: 1 / span 2; }
-/* 6 cameras (front2, 2026-12-24): 3 x 3, the main view 2 x 2 at the top left, the other 5 round it */
-.tiles[data-count="6"] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(0, 1fr));
+/* every camera the same size; columns / rows set by live.js from the camera count (6 -> 3 x 2) */
+.tile:not(.maximized) .tile-img img { cursor: zoom-in; }   /* a click expands it; expanded, a click focuses */
+.saved-note {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(16, 20, 15, 0.88);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent), var(--shadow);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
 }
+.saved-note[hidden] { display: none; }
+.saved-note.fresh { animation: saved 4s ease-out forwards; }
+@keyframes saved { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 .tile-tools {
   position: absolute;
   top: 8px;

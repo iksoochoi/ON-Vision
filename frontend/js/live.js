@@ -218,6 +218,7 @@ function refreshCamValues() {
 function attachFocus(img, wrap, getRole) {
   img.addEventListener('click', async (e) => {
     const role = getRole();
+    if (maximizedRole !== role) { setMaximized(role); return; }   // the grid: a click expands this camera
     const box = img.getBoundingClientRect();
     if (!box.width || !box.height) return;
     // the picture inside the element (tiles use object-fit: contain, so a rotated
@@ -246,16 +247,13 @@ function attachFocus(img, wrap, getRole) {
 // ---- camera tiles: live picture + the latest captured set, one tile per camera ---------------------
 
 let tilesKey = null;
-let featuredRole = 'top';
 let maximizedRole = null;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function applyFeatured() {
-  if (!camOrder.includes(featuredRole)) featuredRole = camOrder[0] || 'top';
-  const box = document.getElementById('tiles');
-  const featured = document.getElementById('tile_' + featuredRole);
-  for (const tile of box.querySelectorAll('.tile')) tile.classList.toggle('featured', tile === featured);
-  if (featured) box.prepend(featured);
+// Every camera the same size (2026-12-24): columns x rows for n cameras (6 -> 3 x 2, 5 -> 3 x 2, 4 -> 2 x 2).
+function tileGrid(n) {
+  const cols = n <= 1 ? 1 : n <= 2 ? 2 : n === 4 ? 2 : n <= 6 ? 3 : 4;
+  return [cols, Math.max(1, Math.ceil(n / cols))];
 }
 
 function setMaximized(role) {
@@ -314,7 +312,9 @@ function buildTiles() {
   tilesKey = key;
   const box = document.getElementById('tiles');
   box.innerHTML = '';
-  box.dataset.count = camOrder.length;   // 6 cameras: a 3 x 3 grid (the main view 2 x 2 + 5), see live.css
+  const [cols, rows] = tileGrid(camOrder.length);
+  box.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  box.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
   for (const role of camOrder) {
     const tile = document.createElement('div');
     tile.className = 'tile offline';
@@ -326,27 +326,6 @@ function buildTiles() {
     wrap.appendChild(img);
     const tools = document.createElement('div');
     tools.className = 'tile-tools';
-    const focus = document.createElement('button');
-    focus.type = 'button';
-    focus.className = 'tile-focus';
-    focus.title = 'Main focus';
-    focus.setAttribute('aria-label', 'Make ' + role + ' the main view');
-    focus.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="9" height="14" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="14.5" y="5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.6"/><rect x="14.5" y="13" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.6"/></svg>';
-    focus.onclick = (event) => {
-      event.stopPropagation();
-      featuredRole = role;
-      applyFeatured();
-    };
-    const max = document.createElement('button');
-    max.type = 'button';
-    max.className = 'tile-max';
-    max.title = 'Expand';
-    max.setAttribute('aria-label', 'Expand ' + role);
-    max.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    max.onclick = (event) => {
-      event.stopPropagation();
-      setMaximized(role);
-    };
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'tile-close';
@@ -357,21 +336,17 @@ function buildTiles() {
       event.stopPropagation();
       setMaximized(null);
     };
-    tools.append(focus, max, close);
+    tools.append(close);
     wrap.appendChild(tools);
     const label = document.createElement('div');
     label.className = 'tile-label';
     label.innerHTML = `<b>${role.toUpperCase()}</b> <span class="reftag" hidden>Ref</span>`
-      + ' <span class="state"></span> <span class="fps"></span> <span class="shot-time"></span>';
-    const shots = document.createElement('div');
-    shots.className = 'shots';
-    shots.id = 'shots_' + role;
-    tile.append(wrap, label, shots);
+      + ' <span class="state"></span> <span class="fps"></span>';
+    tile.append(wrap, label);
     box.appendChild(tile);
     attachFocus(img, wrap, () => role);
     pollSnapshot(role, img);
   }
-  applyFeatured();
   if (maximizedRole) setMaximized(maximizedRole);
   renderShots();
 }
@@ -447,10 +422,29 @@ function latestShotStamp(role) {
   return latest ? latest.replace('T', ' ').slice(0, 19) : '';
 }
 
+// A set was saved: a notice over the live pictures for a few seconds (the pictures themselves: Browse).
+function showSaved(set) {
+  const el = document.getElementById('savedNote');
+  if (!el || !set.length) return;
+  const first = set[0];
+  const time = (first.timestamp || '').replace('T', ' ').slice(11, 19);
+  const qr = first.shoe_id || set.map((m) => m.qr && m.qr[0] && m.qr[0].text).find(Boolean);
+  const views = Math.max(...set.map((m) => Object.keys(m.views || {}).length || 1));
+  el.textContent = `Saved ${time} · ${first.source === 'auto' ? 'Auto' : 'Manual'} · ${set.length} `
+    + `${set.length === 1 ? 'shot' : 'shots'} x ${views} cameras${qr ? ' · ' + qr : ''}`;
+  el.hidden = false;
+  el.classList.remove('fresh');
+  void el.offsetWidth;   // restart the animation
+  el.classList.add('fresh');
+  clearTimeout(showSaved.timer);
+  showSaved.timer = setTimeout(() => { el.hidden = true; }, 4000);
+}
+
 function renderShots() {
   const key = shotSet.map((m) => m.id).join(',');
   const isNew = shotKey !== null && key !== shotKey && key !== '';
   shotKey = key;
+  if (isNew) showSaved(shotSet);
   for (const role of camOrder) {
     const box = document.getElementById('shots_' + role);
     if (!box) continue;
