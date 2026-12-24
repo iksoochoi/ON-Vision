@@ -88,7 +88,7 @@ let dailyData = [];
 let sizeData = null, sourceData = {}, methodData = {};
 
 // Which camera read the QR value of the sets: {left: 150, right: 130} -> (L:150, R:130); ? = not known
-const CAM_ORDER = ['top', 'back', 'left', 'front', 'right'];
+const CAM_ORDER = ['top', 'back', 'left', 'front', 'front2', 'right'];   // front2: 2026-12-24
 const camRank = (c) => (c === 'unknown' ? 99 : CAM_ORDER.includes(c) ? CAM_ORDER.indexOf(c) : 50);
 const camList = (cams) => Object.entries(cams || {}).sort((a, b) => camRank(a[0]) - camRank(b[0]) || a[0].localeCompare(b[0]));
 const camLabel = (c) => (c === 'unknown' ? '?' : c[0].toUpperCase());

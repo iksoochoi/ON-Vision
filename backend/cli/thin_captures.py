@@ -35,7 +35,7 @@ from pathlib import Path
 
 SETTLE_SEC = 60
 MIN_GAIN = 0.03   # a cut that is not the center cut must be this much sharper than the center cut to be kept instead of it
-ROLES_ORDER = ("top", "back", "left", "front", "right")
+ROLES_ORDER = ("top", "back", "left", "front", "front2", "right")   # front2: 2026-12-24
 
 
 # ---- the layout of a captures folder (as backend/storage/paths.py) ------------------------------------------------------

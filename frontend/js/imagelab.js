@@ -3,7 +3,7 @@
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const CAMERAS = ['top', 'back', 'left', 'front', 'right'];
+const CAMERAS = ['top', 'back', 'left', 'front', 'front2', 'right'];   // front2: 2026-12-24
 const PAGE = 40;
 
 let methods = [];

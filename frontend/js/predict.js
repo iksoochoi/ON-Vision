@@ -5,7 +5,7 @@
 const PAGE = 60;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const ORDER = ['top', 'back', 'left', 'front', 'right'];
+const ORDER = ['top', 'back', 'left', 'front', 'front2', 'right'];   // front2: 2026-12-24
 
 let flt = 'all';
 let corrected = null;   // null until the server says what it starts with

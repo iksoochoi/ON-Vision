@@ -181,7 +181,7 @@ class Zones:
                 return {}
             self._building = True
         try:
-            roles = ("top", "back", "left", "front", "right")
+            roles = ("top", "back", "left", "front", "front2", "right")   # front2: 2026-12-24
             masks, meta, used = {}, {}, {}
             for role in roles:
                 pictures = []

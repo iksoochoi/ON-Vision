@@ -24,7 +24,7 @@ def _choice(key, label, options, default):
     return {"key": key, "label": label, "type": "select", "options": options, "default": default}
 
 
-CAMERAS = ["top", "back", "left", "front", "right"]
+CAMERAS = ["top", "back", "left", "front", "front2", "right"]   # front2: 2026-12-24
 
 METHODS = [
     {"id": "original", "label": "Original", "group": "Basic", "params": [],

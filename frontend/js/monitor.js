@@ -5,7 +5,7 @@
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const VIEWS = ['front', 'left', 'right', 'back', 'top'];   // the order of the pictures on the page
+const VIEWS = ['front', 'front2', 'left', 'right', 'back', 'top'];   // the order of the pictures on the page
 const RECENT = 20;
 const POLL_MS = 10000;
 const GAP_CLASS = 'Bonding_gap';
